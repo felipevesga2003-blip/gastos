@@ -126,11 +126,12 @@ function leerNota(txt){
 
 /* ---------- Servidor en Google Apps Script. Los datos viven en una hoja de tu Drive ---------- */
 const MODELO = 'gemini-3.8-flash';
-const VERSION = 2;
+const VERSION = 3;
 const NOMBRE_HOJA = 'Gastos, base de datos';
 const TABLAS = {
   'Movimientos': ['fecha','banco','tipo','monto','comercio','categoria','estado','nota','signo','ts','origen','clave','crudo','par','ia','id'],
   'Aprendidos': ['clave','categoria'], 'Cuentas': ['id','saldo','ts'], 'Límites': ['cat','monto'],
+  'Bandeja': ['ts','banco','titulo','texto','id'],
   'Descartados': ['ts','banco','motivo','crudo','id'], 'Configuración': ['dato','valor','ayuda']
 };
 const NUMEROS = { monto:1, signo:1, ts:1, ia:1, saldo:1 };
@@ -157,7 +158,11 @@ function libro(){
 }
 /* apóstrofo inicial: la hoja lo guarda como texto y nunca como fórmula o fecha */
 const texto = s => s === null || s === undefined || s === '' ? '' : "'" + String(s);
-const tabla = n => libro().getSheetByName(n);
+function tabla(n){
+  let h = libro().getSheetByName(n);
+  if (!h) { h = libro().insertSheet(n); h.getRange(1, 1, 1, TABLAS[n].length).setValues([TABLAS[n]]).setFontWeight('bold'); h.setFrozenRows(1); }
+  return h;
+}
 function leer(n, ultimas){
   const h = tabla(n), cols = TABLAS[n], fin = h.getLastRow(); if (fin < 2) return [];
   const ini = ultimas ? Math.max(2, fin-ultimas+1) : 2;
@@ -186,10 +191,12 @@ function keyGemini(){
 function gemini(instruccion, esquema){
   const key = keyGemini(); if (!key) { props().setProperty('IA_ERROR','Falta la key de Gemini'); return null; }
   try {
-    const r = UrlFetchApp.fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`, {
+    const pedir = conf => UrlFetchApp.fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELO}:generateContent`, {
       method:'post', contentType:'application/json', headers:{ 'x-goog-api-key':key }, muteHttpExceptions:true,
-      payload:JSON.stringify({ contents:[{ role:'user', parts:[{ text:instruccion }] }], generationConfig:{ responseMimeType:'application/json', responseSchema:esquema } })
+      payload:JSON.stringify({ contents:[{ role:'user', parts:[{ text:instruccion }] }], generationConfig:Object.assign({ responseMimeType:'application/json', responseSchema:esquema }, conf) })
     });
+    /* primero pide pensar poco, para que responda rápido; si el modelo no lo admite, sin esa opción */
+    let r = pedir({ thinkingConfig:{ thinkingLevel:'low' } }); if (r.getResponseCode() === 400) r = pedir({});
     const cod = r.getResponseCode();
     if (cod !== 200) throw new Error(cod === 429 ? 'Gemini llegó a su límite gratis por ahora' : cod === 400 || cod === 401 || cod === 403 ? 'Gemini no aceptó la key (' + cod + ')' : 'Gemini no respondió (' + cod + ')');
     const partes = (((JSON.parse(r.getContentText()).candidates || [])[0] || {}).content || {}).parts || [];
@@ -243,6 +250,21 @@ function recibir(aviso, ts, movs, aprendidos, lectura){
   return r;
 }
 
+/* Gemini lee lo que llegó de los atajos. La app lo pide al abrirse */
+function leerBandeja(){
+  const l = leer('Bandeja').slice(0, 10); if (!l.length) return { leidos:0, registrados:[], descartados:[], quedan:0 };
+  const lec = leerConIA(l);
+  return conCandado(() => {
+    const movs = movimientos(), apr = mapa('Aprendidos','clave','categoria'), res = { leidos:0, registrados:[], descartados:[] }, siguen = {};
+    leer('Bandeja').forEach(x => { siguen[x.id] = 1; });
+    l.forEach((x, i) => {
+      if (!siguen[x.id]) return; /* ya lo registró otra apertura de la app */
+      const q = recibir({ banco:x.banco, titulo:x.titulo, texto:x.texto }, x.ts, movs, apr, lec[i]); quitarPor('Bandeja','id',x.id);
+      res.leidos++; if (q.mov) res.registrados.push(q.mov.monto); else res.descartados.push(q.descartado);
+    });
+    res.quedan = Math.max(0, tabla('Bandeja').getLastRow()-1); return res;
+  });
+}
 /* Vuelve a leer con Gemini lo que se descartó mientras no respondía */
 function releer(){
   const l = leer('Descartados', 40).filter(d => /\(sin IA\)$/.test(d.motivo)).slice(-8); if (!l.length) return { releidos:0 };
@@ -291,16 +313,16 @@ function atender(metodo, ruta, b, clave){
   if (que === 'GET /estado') {
     const h = enBogota(Date.now()), desde = deBogota(h.y, h.m-6, 1), todos = movimientos(), cuentas = {};
     leer('Cuentas').forEach(c => { cuentas[c.id] = c.saldo + todos.reduce((s, m) => s + (m.banco === c.id && m.ts > c.ts && m.estado !== 'dup' ? m.monto*m.signo : 0), 0); });
-    return { movs:todos.filter(m => m.ts >= desde).sort((x, y) => y.ts-x.ts), cuentas, presupuestos:mapa('Límites','cat','monto'), descartados:leer('Descartados', 40).reverse(), ia:!!keyGemini(), iaError:props().getProperty('IA_ERROR') || '', version:VERSION };
+    return { movs:todos.filter(m => m.ts >= desde).sort((x, y) => y.ts-x.ts), cuentas, presupuestos:mapa('Límites','cat','monto'), descartados:leer('Descartados', 40).reverse(), bandeja:leer('Bandeja').length, ia:!!keyGemini(), iaError:props().getProperty('IA_ERROR') || '', version:VERSION };
   }
   if (que === 'POST /aviso') {
     const banco = Object.keys(BANCOS).find(x => x.toLowerCase() === String(b.banco || '').trim().toLowerCase());
     if (!banco) return { error:'Banco desconocido' };
-    const ts = Date.now(), aviso = { banco, titulo:String(b.titulo || ''), texto:String(b.texto || '') }, lectura = leerConIA([aviso])[0];
-    const r = conCandado(() => recibir(aviso, ts, leer('Movimientos', 60), mapa('Aprendidos','clave','categoria'), lectura));
-    if (r.descartado) return { ok:true, descartado:r.descartado };
-    return { ok:true, registrado:r.mov.monto };
+    /* Solo se guarda y se responde: el atajo no puede esperar a Gemini */
+    conCandado(() => poner('Bandeja', { ts:Date.now(), banco, titulo:String(b.titulo || '').slice(0,200), texto:String(b.texto || '').slice(0,400), id:Utilities.getUuid() }));
+    return { ok:true, recibido:true };
   }
+  if (que === 'POST /leer') return leerBandeja();
   if (que === 'POST /clasificar') return clasificar();
   if (que === 'POST /releer') return releer();
   if (que === 'POST /importar') { const avisos = leerNota(b.texto), lec = leerConIA(avisos); return conCandado(() => {
