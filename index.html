@@ -115,15 +115,15 @@ function leerAviso({ banco, titulo='', texto='' }){
   if (/rechazad|declinad|no fue (exitos|posible)|fallid|no pudimos|fondos insuficientes/.test(t)) return { ok:false, motivo:'Operación rechazada' };
   if (/codigo de (seguridad|verificacion)|clave dinamica|\botp\b/.test(t)) return { ok:false, motivo:'Código de seguridad' };
 
-  const entra = /te enviaron|recibiste|te transfirieron|te consignaron|te pagaron|te llego|te llegaron|has recibido|recibimos una transferencia|te devolvi|reembolso|devolucion/.test(t);
-  const sale  = /pagaste|compraste|enviaste|envio de plata|transferiste|retiraste|retiro|(compra|pago|transferencia|transaccion|avance)[^.]{0,40}(exitos|aprobad|realizad|por \$|por cop|en )/.test(t);
-  const seguro = /pagaste|compraste|enviaste|transferiste|retiraste|recibiste|te enviaron|te transfirieron|te consignaron|envio de plata|compra (exitosa|aprobada)/.test(t);
+  const entra = /te (envio|transfirio|paso|mando|pago|consigno|giro|devolvio|mandaron|pasaron|giraron)\b|te enviaron|consignacion|recibiste|te transfirieron|te consignaron|te pagaron|te llego|te llegaron|has recibido|recibimos una transferencia|te devolvi|reembolso|devolucion/.test(t);
+  const sale  = /pagaste|(hiciste|realizaste) una? |usaste tu tarjeta|pasaste|compraste|enviaste|envio de plata|transferiste|retiraste|retiro|(compra|pago|transferencia|transaccion|avance)[^.]{0,40}(exitos|aprobad|realizad|por \$|por cop|en )/.test(t);
+  const seguro = /te (envio|transfirio|pago|consigno|mando)\b(?! (un|una|el|la|tu)\b)|(hiciste|realizaste) una? (pago|compra|transferencia|envio)|usaste tu tarjeta|pagaste|compraste|enviaste|transferiste|retiraste|recibiste|te enviaron|te transfirieron|te consignaron|envio de plata|compra (exitosa|aprobada)/.test(t);
   const promo = /descuento|cupon|gratis|aprovecha|promo|oferta|\d ?%|cashback|\bgana\b|participa|pide ya|solicita|preaprobad/.test(t);
   if ((!entra && !sale) || (promo && !seguro)) return { ok:false, motivo:'No parece un movimiento' };
 
   const extranjera = /(us\$|usd|eur|€)\s*\d|\d\s*(usd|eur|dolares|euros)\b/.test(t);
   let m = todo.match(/(?:\$|COP)\s*(\d[\d.,]*)/i) || todo.match(/(\d[\d.,]*)\s*(?:COP|pesos)\b/i)
-       || todo.match(/(?:pagaste|compraste|recibiste|enviaron|enviaste|transferiste|transfirieron|retiraste|consignaron|por|de)\s+(\d[\d.,]*)(?![\d/:])/i);
+       || todo.match(/(?:pagaste|compraste|recibiste|enviaron|enviaste|transferiste|transfirieron|retiraste|consignaron|envi[oó]|transfiri[oó]|pas[oó]|mand[oó]|pag[oó]|consign[oó]|gir[oó]|pasaste|mandaron|pasaron|por|de)\s+(\d[\d.,]*)(?![\d/:])/i);
   if (!m && !extranjera) return { ok:false, motivo:'No trae monto' };
   const monto = extranjera ? 0 : leerMonto(m[1]);
   if (!monto && !extranjera) return { ok:false, motivo:'Monto en cero (validación de tarjeta)' };
@@ -133,7 +133,7 @@ function leerAviso({ banco, titulo='', texto='' }){
   const fin = '(?=\\s+(?:con|desde|el|a las|por|usando|mediante|en tu|a tu|fue|hoy|aprobad[ao]|exitos[ao]|realizad[ao])\\b|\\s*[,;:]|\\s+\\d{1,2}[/:]\\d|\\s*\\.?$)';
   const buscar = prep => { const r = frase.match(new RegExp(`\\s${prep}\\s+((?!(?:tu|tus|su|la app|la cuenta|el detalle|plata|cuenta|\\$|COP|\\d+[.,])(?:\\s|\\b))[^,;]+?)${fin}`,'i')); return r ? r[1].replace(/\.$/,'').trim().slice(0,60) : ''; };
   let comercio = '', esPersona = false;
-  if (entra) { comercio = buscar('de'); esPersona = true; }
+  if (entra) { const q = todo.match(/(?:^|[.:!¡|]\s*)([^.:!¡|]{2,50}?)\s+te\s+(?:envi[oó]|transfiri[oó]|pas[oó]|mand[oó]|pag[oó]|consign[oó]|gir[oó]|devolvi[oó])(?=\s)/i); comercio = q ? q[1].trim() : buscar('de'); esPersona = true; }
   else { comercio = buscar('en'); if (!comercio){ comercio = buscar('a'); esPersona = true; } }
   if (comercio && comercio === comercio.toUpperCase()) comercio = comercio.toLowerCase().replace(/(^|[\s*.&-])([a-zñáéíóú])/g,(x,a,b)=>a+b.toUpperCase()).replace(/\bD1\b/i,'D1');
 
@@ -148,13 +148,14 @@ function leerAviso({ banco, titulo='', texto='' }){
 
 /* Convierte un aviso en movimiento, comparándolo con los recientes.
    recientes: movimientos cercanos en el tiempo; aprendidos: {CLAVE: categoria} */
-function procesar(aviso, ts, recientes, aprendidos, id){
-  const a = leerAviso(aviso);
+function procesar(aviso, ts, recientes, aprendidos, id, lectura){
+  const a = lectura || leerAviso(aviso);
   if (!a.ok) return { descartado: a.motivo };
   const crudo = `${aviso.titulo ? aviso.titulo + ': ' : ''}${aviso.texto || ''}`.slice(0,400);
   const mov = { id, ts, banco:aviso.banco, tipo:a.tipo, signo:a.signo, monto:a.monto, comercio:a.comercio, clave:a.clave, categoria:null, origen:'auto', estado:'ok', nota:'', crudo, par:null, ia:0 };
   if (a.extranjera) { mov.estado = 'revisar'; mov.nota = 'El aviso venía en otra moneda. Escribe el valor en pesos.'; }
-  if (a.clave && mov.tipo === 'gasto') mov.categoria = aprendidos[a.clave] || categoriaPorRegla(a.clave);
+  if (mov.tipo === 'gasto') mov.categoria = (a.clave && aprendidos[a.clave]) || a.categoria || (a.clave && categoriaPorRegla(a.clave)) || null;
+  else if (mov.tipo === 'ingreso') mov.categoria = a.categoria || null;
   /* mismo aviso repetido en menos de 2 minutos: no se suma hasta que lo confirmes */
   if (recientes.some(r => r.banco === mov.banco && r.crudo === crudo && Math.abs(r.ts - ts) < 12e4)) mov.estado = 'dup';
   /* sale de un banco tuyo y entra a otro por el mismo monto en menos de 10 min: traslado */
@@ -244,8 +245,21 @@ async function llamar(metodo, ruta, cuerpo){
   if (j.error && metodo + ruta !== 'POST/clasificar') throw new Error(j.error);
   return j;
 }
+const VERSION_SERVIDOR = 2; let codigoServidor = '';
 let errorIA = '', ocupada = false;
-async function cargar(){ D = await llamar('GET','/estado'); pintar();
+/* Si un aviso quedó descartado y esta versión de la app ya sabe leerlo, lo registra sola */
+let rescatando = false;
+async function rescatarAvisos(){
+  if (DEMO || rescatando) return false;
+  const lista = D.descartados.filter(x => /^No (parece|trae)/.test(x.motivo) && leerAviso({ banco:x.banco, texto:x.crudo }).ok); if (!lista.length) return false;
+  rescatando = true; let n = 0;
+  try { for (const x of lista) { const r = procesar({ banco:x.banco, texto:x.crudo }, x.ts, D.movs, {}, 'r' + x.id); if (!r.mov) continue;
+      await llamar('PUT','/mov',{ mov:r.mov }); if (r.par) await llamar('PUT','/mov',{ mov:{ ...r.par, tipo:'traslado', categoria:null, par:r.mov.id } });
+      await llamar('DELETE','/descartado/' + encodeURIComponent(x.id)); D.movs.push(r.mov); n++; } } catch {} finally { rescatando = false; }
+  return n > 0;
+}
+async function cargar(){ D = await llamar('GET','/estado'); pintar(); if (await rescatarAvisos()) { D = await llamar('GET','/estado'); if (!hoja.open) pintar(); }
+  if (!DEMO && D.ia && D.version >= 2 && !ocupada && D.descartados.some(x => /sin IA/.test(x.motivo))) { ocupada = true; try { const r = await llamar('POST','/releer'); if (r.releidos) { D = await llamar('GET','/estado'); if (!hoja.open) pintar(); } } catch {} finally { ocupada = false; } }
   if (!DEMO && D.ia && !ocupada && D.movs.some(x => x.tipo === 'gasto' && !x.categoria && x.clave && x.ia < 3)) { ocupada = true; try { const r = await llamar('POST','/clasificar'); errorIA = r.error || ''; if (r.clasificados) { D = await llamar('GET','/estado'); if (!hoja.open && S.tab !== 'ajustes') pintar(); } } catch {} finally { ocupada = false; } } }
 async function hacer(fn, msg, deshacer){ try { await fn(); await cargar(); if (msg) avisar(msg, deshacer); return true; } catch (e) { avisar(e.message === 'Failed to fetch' || e.message === 'Load failed' ? 'Sin conexión. No se guardó.' : e.message); return false; } }
 
@@ -319,12 +333,14 @@ const V = {
     <section class="card" style="margin-top:14px"><h2>Conectar los atajos</h2><p class="s mute" style="margin:4px 0 6px">Copia el de cada banco y pégalo en su atajo, en “Describe qué cambiar”. Ya lleva tu dirección y tu clave, así que no lo compartas.</p>${Object.keys(BANCOS).map(b => `<div class="mov"><span class="t"><b><i class="punto" style="background:${BANCOS[b].color}"></i>${b}</b></span><button class="op" data-copiar="${b}">Copiar</button></div>`).join('')}</section>
     <section class="card" style="margin-top:14px"><h2>Importar la nota</h2><p class="s mute" style="margin:4px 0 14px">Pega todo el contenido de “Prueba gastos”. Si un movimiento ya existe, no se repite.</p><form id="fnota" style="display:grid;gap:12px"><textarea id="nota" aria-label="Contenido de la nota" placeholder="Nequi | APP | 31/12/26, 1:08 p.m. | …"></textarea><button class="boton sec">Importar</button></form></section>
     <section class="card" style="margin-top:14px"><h2>Avisos descartados</h2><p class="s mute" style="margin:4px 0 6px">Lo que llegó y no se sumó. Si alguno era un movimiento, regístralo.</p>${D.descartados.map(x => `<div class="mov"><span class="t"><small>${esc(x.motivo)} · ${esc(x.banco)}, ${corta(x.ts)}</small><span class="s">${esc(x.crudo)}</span></span><button class="link" data-resc="${esc(x.id)}">Registrar</button></div>`).join('') || '<p class="s mute">Ninguno.</p>'}</section>
-    ${DEMO ? '' : `<p class="s mute" style="margin:16px 0">Clasificación con Gemini: ${D.ia ? 'activa' : 'pega tu key en la pestaña Configuración de tu hoja'}.${errorIA ? ' '+esc(errorIA)+'.' : ''}</p><button class="boton sec" data-salir>Cerrar sesión</button>`}</div>`;
+    ${DEMO ? '' : `<section class="card" style="margin-top:14px"><h2>Lectura con Gemini</h2><p class="s mute" style="margin-top:4px">${!(D.version >= VERSION_SERVIDOR) ? 'Tu servidor es de una versión anterior. Copia el código nuevo y reemplázalo en Apps Script para que Gemini lea cada aviso.' : !D.ia ? 'Falta tu key. Pégala en la hoja, pestaña Configuración, y vuelve a abrir la app.' : D.iaError || errorIA ? 'Ahora mismo no está leyendo: ' + esc(D.iaError || errorIA) + '. Mientras tanto se usan reglas básicas.' : 'Activa. Gemini lee cada aviso; antes se tapan tus números de cuenta y saldos.'}</p>${!(D.version >= VERSION_SERVIDOR) ? '<button class="boton" data-codigo style="margin-top:14px">Copiar código del servidor</button>' : ''}</section><div style="height:14px"></div>`}${DEMO ? '' : `<button class="boton sec" data-salir>Cerrar sesión</button>`}</div>`;
   }
 };
 const prompt = b => `Después de añadir a la nota, agrega la acción "Obtener contenido de URL". Si el atajo ya tiene esa acción, reemplázala para que quede una sola. URL: ${DEMO ? 'https://script.google.com/macros/s/TU-APP/exec' : mem.get('url')} . Método: POST. Cuerpo de la solicitud: JSON, con estos cuatro campos de tipo texto: clave_app = ${DEMO ? 'TU-CLAVE' : mem.get('clave')} ; banco = ${b} ; titulo = el título de la notificación ; texto = el cuerpo de la notificación. No muestres el resultado y no cambies nada más.`;
 
+const traerCodigo = () => fetch('servidor.txt', { cache:'no-store' }).then(r => r.ok ? r.text() : '').then(t => { if (t.includes('function doPost')) codigoServidor = t; }).catch(() => {});
 function pintar(){
+  if (!DEMO && S.tab === 'ajustes' && !codigoServidor && !(D.version >= VERSION_SERVIDOR)) traerCodigo();
   $('#vista').innerHTML = V[S.tab](); $('#nav').hidden = false;
   $('#nav').innerHTML = [['inicio','Inicio','inicio'],['movs','Movimientos','lista'],['','Agregar movimiento','mas'],['analisis','Análisis','barras'],['ajustes','Ajustes','ajustes']].map(([t,n,i]) => t ? `<button data-tab="${t}" aria-label="${n}" ${S.tab===t?'aria-current="page"':''}>${ic(i)}</button>` : `<button class="add" data-nuevo aria-label="${n}">${ic(i)}</button>`).join('');
 }
@@ -390,6 +406,7 @@ document.addEventListener('click', async e => {
   else if ('pagotc' in d) editar({ ...base(), banco:'RappiCard', tipo:'traslado', signo:1, monto:credito('RappiCard').pagar }, true);
   else if (d.resc) { const x = D.descartados.find(m => m.id === d.resc); rescate = x.id; editar({ ...base(), ts:x.ts, banco:x.banco, crudo:x.crudo }, true); }
   else if (d.copiar) { await copiar(prompt(d.copiar), `Copiado. Pégalo en el atajo de ${d.copiar}`); }
+  else if ('codigo' in d) { if (codigoServidor) await copiar(codigoServidor, 'Código copiado. Pégalo en Apps Script'); else { traerCodigo(); avisar('Cargando el código. Toca otra vez en un momento'); } }
   else if ('salir' in d) { mem.set('clave', null); entrar(); }
 });
 hoja.addEventListener('close', () => { document.body.append($('#aviso')); rescate = null; });
@@ -407,7 +424,7 @@ document.addEventListener('submit', async e => {
     if (f === 'fcta') { const id = e.target.dataset.b, saldo = aNum($('#fsaldo').value); if (await hacer(() => llamar('PUT','/cuenta',{ id, saldo }), 'Saldo actualizado')) hoja.close(); }
     if (f === 'flim') { const c = [...e.target.querySelectorAll('[data-lc]')].map(i => ({ cat:i.dataset.lc, monto:aNum(i.value) })).filter(x => x.monto !== (D.presupuestos[x.cat]||0)); if (await hacer(async () => { for (const x of c) await llamar('PUT','/presupuesto',x); }, 'Límites guardados')) hoja.close(); }
     if (f === 'fprueba') { let r; const b = { banco:$('#pbanco').value, titulo:'', texto:$('#ptexto').value }; if (await hacer(async () => { r = await llamar('POST','/aviso',b); })) { if (r.descartado) avisar('Descartado: ' + r.descartado); else { S.tab = 'inicio'; pintar(); $('#vista').scrollTop = 0; avisar('Registrado: $' + nf.format(r.registrado)); } } }
-    if (f === 'fnota') { const partes = bloquesNota($('#nota').value); if (!partes.length) return avisar('No encontré avisos en ese texto'); const t = { nuevos:0, repetidos:0, descartados:0 }; await hacer(async () => { for (let i=0;i<partes.length;i+=40) { const r = await llamar('POST','/importar',{ texto:partes.slice(i,i+40).join('\n') }); for (const k in t) t[k] += r[k]; } }) && avisar(`${t.nuevos} nuevos, ${t.repetidos} ya estaban, ${t.descartados} descartados`); }
+    if (f === 'fnota') { const partes = bloquesNota($('#nota').value); if (!partes.length) return avisar('No encontré avisos en ese texto'); const t = { nuevos:0, repetidos:0, descartados:0 }; await hacer(async () => { for (let i=0;i<partes.length;i+=15) { const r = await llamar('POST','/importar',{ texto:partes.slice(i,i+15).join('\n') }); for (const k in t) t[k] += r[k]; } }) && avisar(`${t.nuevos} nuevos, ${t.repetidos} ya estaban, ${t.descartados} descartados`); }
   } finally { bot.disabled = false; }
 });
 /* la nota se envía por tandas, ya normalizada */
