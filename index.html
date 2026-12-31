@@ -314,16 +314,15 @@ const V = {
     ${top.length ? `<section class="bloque"><h2 style="margin-bottom:12px">Donde más gastaste</h2><div class="card" style="padding-block:6px">${top.map(([c,v]) => `<div class="mov"><span class="t"><b>${esc(c)}</b></span><span class="n">${$$(v)}</span></div>`).join('')}</div></section>` : ''}</div>`;
   },
   ajustes(){
-    const url = DEMO ? 'https://script.google.com/macros/s/TU-APP/exec' : mem.get('url');
     return `<h1 class="titulo">Ajustes</h1><div class="pad">
     <section class="card"><h2>Probar un aviso</h2><p class="s mute" style="margin:4px 0 14px">Pega el texto de una notificación y mira cómo lo registra la app.</p><form id="fprueba" style="display:grid;gap:12px"><label>Banco<select id="pbanco">${Object.keys(BANCOS).map(b => `<option>${b}</option>`).join('')}</select></label><label>Texto<textarea id="ptexto">Pagaste 24.500,00 en JUAN VALDEZ</textarea></label><button class="boton">Registrar</button></form></section>
-    <section class="card" style="margin-top:14px"><h2>Conectar los atajos</h2><p class="s mute" style="margin:4px 0 8px">En cada atajo, pega su prompt en “Describe qué cambiar”. Luego reemplaza PEGA_TU_CLAVE por tu clave.</p><button class="boton sec" data-copiarclave>Copiar mi clave</button>${Object.keys(BANCOS).map(b => `<details><summary>${b}</summary><pre>${esc(prompt(b,url))}</pre><button class="boton sec" data-copiar="${b}">Copiar prompt</button></details>`).join('')}</section>
+    <section class="card" style="margin-top:14px"><h2>Conectar los atajos</h2><p class="s mute" style="margin:4px 0 6px">Copia el de cada banco y pégalo en su atajo, en “Describe qué cambiar”. Ya lleva tu dirección y tu clave, así que no lo compartas.</p>${Object.keys(BANCOS).map(b => `<div class="mov"><span class="t"><b><i class="punto" style="background:${BANCOS[b].color}"></i>${b}</b></span><button class="op" data-copiar="${b}">Copiar</button></div>`).join('')}</section>
     <section class="card" style="margin-top:14px"><h2>Importar la nota</h2><p class="s mute" style="margin:4px 0 14px">Pega todo el contenido de “Prueba gastos”. Si un movimiento ya existe, no se repite.</p><form id="fnota" style="display:grid;gap:12px"><textarea id="nota" aria-label="Contenido de la nota" placeholder="Nequi | APP | 31/12/26, 1:08 p.m. | …"></textarea><button class="boton sec">Importar</button></form></section>
     <section class="card" style="margin-top:14px"><h2>Avisos descartados</h2><p class="s mute" style="margin:4px 0 6px">Lo que llegó y no se sumó. Si alguno era un movimiento, regístralo.</p>${D.descartados.map(x => `<div class="mov"><span class="t"><small>${esc(x.motivo)} · ${esc(x.banco)}, ${corta(x.ts)}</small><span class="s">${esc(x.crudo)}</span></span><button class="link" data-resc="${esc(x.id)}">Registrar</button></div>`).join('') || '<p class="s mute">Ninguno.</p>'}</section>
     ${DEMO ? '' : `<p class="s mute" style="margin:16px 0">Clasificación con Gemini: ${D.ia ? 'activa' : 'pega tu key en la pestaña Configuración de tu hoja'}.${errorIA ? ' '+esc(errorIA)+'.' : ''}</p><button class="boton sec" data-salir>Cerrar sesión</button>`}</div>`;
   }
 };
-const prompt = (b,url) => `Después de añadir a la nota, agrega la acción "Obtener contenido de URL" con la URL ${url}, método POST y cuerpo de tipo JSON con estos cuatro campos de texto: clave_app = PEGA_TU_CLAVE, banco = ${b}, titulo = título de la notificación, texto = cuerpo de la notificación. No muestres el resultado.`;
+const prompt = b => `Después de añadir a la nota, agrega la acción "Obtener contenido de URL". Si el atajo ya tiene esa acción, reemplázala para que quede una sola. URL: ${DEMO ? 'https://script.google.com/macros/s/TU-APP/exec' : mem.get('url')} . Método: POST. Cuerpo de la solicitud: JSON, con estos cuatro campos de tipo texto: clave_app = ${DEMO ? 'TU-CLAVE' : mem.get('clave')} ; banco = ${b} ; titulo = el título de la notificación ; texto = el cuerpo de la notificación. No muestres el resultado y no cambies nada más.`;
 
 function pintar(){
   $('#vista').innerHTML = V[S.tab](); $('#nav').hidden = false;
@@ -331,7 +330,7 @@ function pintar(){
 }
 let reloj; function avisar(t, deshacer){ const a = $('#aviso'); (hoja.open ? hoja : document.body).append(a); a.innerHTML = `<span>${esc(t)}</span>${deshacer ? '<button>Deshacer</button>' : ''}`; if (deshacer) a.querySelector('button').onclick = () => { a.innerHTML=''; deshacer(); }; clearTimeout(reloj); reloj = setTimeout(() => a.innerHTML='', deshacer ? 6000 : 3500); }
 
-async function copiar(t, ok){ try { await navigator.clipboard.writeText(t); avisar(ok); } catch { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.append(a); a.select(); a.setSelectionRange(0, t.length); const si = document.execCommand('copy'); a.remove(); avisar(si ? ok : 'Mantén presionado el texto para copiarlo'); } }
+async function copiar(t, ok){ try { await navigator.clipboard.writeText(t); avisar(ok); } catch { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.append(a); a.select(); a.setSelectionRange(0, t.length); const si = document.execCommand('copy'); a.remove(); avisar(si ? ok : 'No se pudo copiar. Inténtalo otra vez.'); } }
 /* ---------- Hojas ---------- */
 const hoja = $('#hoja');
 const abrir = (tit, html) => { document.body.append($('#aviso')); hoja.innerHTML = `<div><div class="fila entre"><h2>${esc(tit)}</h2><button class="redondo" data-cerrar aria-label="Cerrar" style="background:var(--card2)">${ic('x')}</button></div>${html}</div>`; if (!hoja.open) hoja.showModal(); hoja.firstElementChild.scrollTop = 0; };
@@ -390,8 +389,7 @@ document.addEventListener('click', async e => {
   else if (d.ecat) { ed.categoria = ed.categoria === d.ecat ? null : d.ecat; hoja.querySelectorAll('[data-ecat]').forEach(o => o.setAttribute('aria-pressed', o.dataset.ecat === ed.categoria)); }
   else if ('pagotc' in d) editar({ ...base(), banco:'RappiCard', tipo:'traslado', signo:1, monto:credito('RappiCard').pagar }, true);
   else if (d.resc) { const x = D.descartados.find(m => m.id === d.resc); rescate = x.id; editar({ ...base(), ts:x.ts, banco:x.banco, crudo:x.crudo }, true); }
-  else if (d.copiar) copiar(prompt(d.copiar, DEMO ? 'https://script.google.com/macros/s/TU-APP/exec' : mem.get('url')), 'Prompt copiado');
-  else if ('copiarclave' in d) DEMO ? avisar('En tu app copiará tu clave') : copiar(mem.get('clave') || '', 'Clave copiada');
+  else if (d.copiar) { await copiar(prompt(d.copiar), `Copiado. Pégalo en el atajo de ${d.copiar}`); }
   else if ('salir' in d) { mem.set('clave', null); entrar(); }
 });
 hoja.addEventListener('close', () => { document.body.append($('#aviso')); rescate = null; });
