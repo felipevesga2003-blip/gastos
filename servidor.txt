@@ -161,7 +161,7 @@ function conciliar(movs, yo){
 
 /* ---------- Servidor en Google Apps Script. Los datos viven en una hoja de tu Drive ---------- */
 const MODELO = 'gemini-3.8-flash';
-const VERSION = 3;
+const VERSION = 4;
 const NOMBRE_HOJA = 'Gastos, base de datos';
 const TABLAS = {
   'Movimientos': ['fecha','banco','tipo','monto','comercio','categoria','estado','nota','signo','ts','origen','clave','crudo','par','ia','id'],
@@ -310,6 +310,25 @@ function releer(){
     return { releidos:n };
   });
 }
+/* Resumen para los widgets: una hoja aparte, sin claves ni textos de los bancos */
+function resumir(){
+  try {
+    const yo = props().getProperty('YO') || '', hoy = Date.now(), h = enBogota(hoy), movs = movimientos();
+    /* lo que aún no ha leído Gemini se cuenta con las reglas básicas */
+    leer('Bandeja').forEach(x => { const q = procesar({ banco:x.banco, titulo:x.titulo, texto:x.texto }, x.ts, movs.filter(m => Math.abs(m.ts-x.ts) < 6e5), {}, x.id); if (q.mov) { if (q.par) { q.par.tipo = 'traslado'; q.par.par = q.mov.id; } movs.push(q.mov); } });
+    const cambios = {}; conciliar(movs, yo).forEach(m => { cambios[m.id] = m; });
+    const L = movs.map(m => cambios[m.id] || m).filter(m => m.estado !== 'dup'), dia = ts => { const f = enBogota(ts); return [f.y, f.m+1, f.d].map(n => String(n).padStart(2,'0')).join('-'); };
+    const desde = deBogota(h.y, h.m-2, 1), mes = deBogota(h.y, h.m, 1), gas = {}, ent = {}, cat = {}, tc = {}, ab = {}, sumar = (o, k, v) => { o[k] = (o[k] || 0) + v; };
+    L.filter(m => m.ts >= desde).forEach(m => { const d = dia(m.ts); if (m.tipo === 'gasto') { sumar(gas, d, m.monto); if (m.ts >= mes) sumar(cat, m.categoria || 'Sin clasificar', m.monto); } if (m.tipo === 'ingreso') sumar(ent, d, m.monto); if (m.banco === 'RappiCard') sumar(m.signo > 0 ? ab : m.tipo === 'gasto' ? tc : {}, d, m.monto); });
+    const saldos = {}; leer('Cuentas').forEach(c => { saldos[c.id] = c.saldo + L.reduce((t, m) => t + (m.banco === c.id && m.ts > c.ts ? m.monto*m.signo : 0), 0); });
+    const nombre = m => { const p = m.par && L.find(x => x.id === m.par); return m.tipo === 'traslado' ? p ? m.signo < 0 ? `De ${m.banco} a ${p.banco}` : `De ${p.banco} a ${m.banco}` : 'Traslado' : m.comercio || (m.signo > 0 ? 'Te enviaron plata' : 'Envío de plata'); };
+    const ult = L.slice().sort((a, b) => b.ts-a.ts).filter(m => !(m.tipo === 'traslado' && m.signo > 0 && m.par)).slice(0, 12).map(m => ({ t:m.ts, n:nombre(m).slice(0,40), b:m.banco, k:m.tipo, c:m.categoria || '', v:m.monto*m.signo }));
+    const filas = [['campo','valor'], ['actualizado', hoy], ['mes', dia(mes).slice(0,7)], ['gasto_por_dia', gas], ['ingreso_por_dia', ent], ['categorias', cat], ['limites', mapa('Límites','cat','monto')], ['saldos', saldos], ['rappicard_compras', tc], ['rappicard_abonos', ab], ['ultimos', ult]].map(f => [f[0], texto(typeof f[1] === 'object' ? JSON.stringify(f[1]) : f[1])]);
+    const id = props().getProperty('RESUMEN'); let l; try { l = id && SpreadsheetApp.openById(id); } catch (e) { l = null; }
+    if (!l) { l = SpreadsheetApp.create('Gastos, resumen'); props().setProperty('RESUMEN', l.getId()); }
+    l.getSheets()[0].getRange(1, 1, filas.length, 2).setValues(filas);
+  } catch (e) { console.log('Resumen: ' + e.message); }
+}
 /* Clasifica comercios que quedaron sin categoría */
 function clasificar(){
   const lote = conCandado(() => {
@@ -342,13 +361,18 @@ function limpiar(b){
 }
 
 function atender(metodo, ruta, b, clave){
+  const r = responder(metodo, ruta, b, clave);
+  if (!r.error && (metodo !== 'GET' || !props().getProperty('RESUMEN')) && (ruta !== '/leer' || r.leidos) && (ruta !== '/releer' || r.releidos)) resumir();
+  return r;
+}
+function responder(metodo, ruta, b, clave){
   libro();
   if (!clave || String(clave).trim() !== props().getProperty('CLAVE')) return { error:'Clave incorrecta', codigo:401 };
   const id = decodeURIComponent(ruta.split('/')[2] || ''), que = `${metodo} /${ruta.split('/')[1]}`;
   if (que === 'GET /estado') {
     const h = enBogota(Date.now()), desde = deBogota(h.y, h.m-6, 1), todos = movimientos(), cuentas = {};
     leer('Cuentas').forEach(c => { cuentas[c.id] = c.saldo + todos.reduce((s, m) => s + (m.banco === c.id && m.ts > c.ts && m.estado !== 'dup' ? m.monto*m.signo : 0), 0); });
-    return { movs:todos.filter(m => m.ts >= desde).sort((x, y) => y.ts-x.ts), cuentas, presupuestos:mapa('Límites','cat','monto'), descartados:leer('Descartados', 40).reverse(), bandeja:leer('Bandeja').length, ia:!!keyGemini(), iaError:props().getProperty('IA_ERROR') || '', version:VERSION };
+    return { movs:todos.filter(m => m.ts >= desde).sort((x, y) => y.ts-x.ts), cuentas, presupuestos:mapa('Límites','cat','monto'), descartados:leer('Descartados', 40).reverse(), bandeja:leer('Bandeja').length, ia:!!keyGemini(), iaError:props().getProperty('IA_ERROR') || '', version:VERSION, yo:props().getProperty('YO') || '' };
   }
   if (que === 'POST /aviso') {
     const banco = Object.keys(BANCOS).find(x => x.toLowerCase() === String(b.banco || '').trim().toLowerCase());
@@ -380,6 +404,7 @@ function atender(metodo, ruta, b, clave){
   });
   if (que === 'DELETE /mov') return conCandado(() => { quitarPor('Movimientos','id',id); return { ok:true }; });
   if (que === 'DELETE /descartado') return conCandado(() => { quitarPor('Descartados','id',id); return { ok:true }; });
+  if (que === 'PUT /yo') { props().setProperty('YO', String(b.nombre || '').slice(0,80)); return { ok:true }; }
   if (que === 'PUT /cuenta') return BANCOS[b.id] ? conCandado(() => { ponerPor('Cuentas','id',{ id:b.id, saldo:Number(b.saldo) || 0, ts:Date.now() }); return { ok:true }; }) : { error:'Cuenta desconocida' };
   if (que === 'PUT /presupuesto') return CAT_GASTO.indexOf(b.cat) < 0 ? { error:'Categoría desconocida' } : conCandado(() => { if (Number(b.monto) > 0) ponerPor('Límites','cat',{ cat:b.cat, monto:Number(b.monto) }); else quitarPor('Límites','cat',b.cat); return { ok:true }; });
   return { error:'Ruta desconocida' };
