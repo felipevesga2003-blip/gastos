@@ -83,7 +83,7 @@ label{display:grid;gap:6px;font-size:14px;color:var(--mute)}input,select,textare
 pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font:14px/1.5 Onest,system-ui,sans-serif;background:var(--card2);padding:14px;border-radius:18px}
 .paso{display:grid;grid-template-columns:1fr 44px 1fr;align-items:center;text-align:center}.paso b{display:grid;place-items:center;height:64px;border-radius:20px;font-weight:600;color:#fff;background:linear-gradient(140deg,var(--c1),var(--c2) 60%,var(--c3));box-shadow:inset 0 1px 0 #ffffff73}.paso img{height:26px;max-width:80%;object-fit:contain}.paso .ic{margin:auto;color:var(--mute);animation:pasa 1.6s ease-in-out infinite}@keyframes pasa{0%,100%{transform:translateX(-4px)}50%{transform:translateX(4px)}}
 /* mensajes, arriba como una gota */
-#aviso{position:absolute;left:50%;translate:-50% 0;top:calc(env(safe-area-inset-top) + 8px);z-index:9;display:flex;gap:14px;width:max-content;max-width:calc(100% - 32px);border-radius:26px;padding:14px 20px;font-size:15px;font-weight:500;color:#fff;background:#1c1715d9;-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);box-shadow:0 18px 40px -12px #000a}#aviso button{font-weight:700;color:#ffa57e}#aviso:empty{display:none}#aviso:not(:empty){animation:gota .7s var(--res) both}#aviso.fuera{animation:gotafuera .25s ease-in both}
+#aviso{position:absolute;left:50%;translate:-50% 0;top:calc(env(safe-area-inset-top) + 8px);z-index:9;display:flex;gap:14px;width:max-content;max-width:calc(100% - 32px);border-radius:26px;padding:14px 20px;font-size:15px;font-weight:500;color:#fff;background:#1c1715d9;-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);box-shadow:0 18px 40px -12px #000a}#aviso button{font-weight:700;color:inherit;text-decoration:underline;text-underline-offset:3px}#aviso:empty{display:none}#aviso:not(:empty){animation:gota .7s var(--res) both}#aviso.fuera{animation:gotafuera .25s ease-in both}
 @keyframes gota{from{opacity:0;transform:translateY(-46px) scale(.35,.6)}}@keyframes gotafuera{to{opacity:0;transform:translateY(-40px) scale(.5,.7)}}
 #carga{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 8px);width:40px;height:40px;margin-left:-20px;border-radius:50%;background:light-dark(#ffffffb3,#2e2725b3);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:inset 0 1px 0 var(--filo),0 8px 20px #0004;z-index:6;display:grid;place-items:center;transform:translateY(-130px);transition:transform .5s var(--res);pointer-events:none}#carga::after{content:'';width:18px;height:18px;border-radius:50%;border:2.5px solid var(--hatch);border-top-color:var(--fire)}.cargando #carga{transform:none}.cargando #carga::after{animation:rueda .8s linear infinite}@keyframes rueda{to{transform:rotate(1turn)}}
 .titulo{font-size:36px;font-weight:600;letter-spacing:-.035em;padding:calc(26px + env(safe-area-inset-top)) 18px 16px}.hueso{animation:late 1.2s ease-in-out infinite alternate}@keyframes late{to{opacity:.45}}
@@ -237,12 +237,14 @@ function leerNota(txt){
 function esMio(txt, yo){
   const partir = t => sinTildes(t).toUpperCase().replace(/[^A-Z*]+/g,' ').split(' ').filter(x => x && !/^(DE|DEL|LA|LOS|Y)$/.test(x));
   const mios = partir(yo || ''), visto = partir(txt || ''); if (mios.length < 2 || visto.length < 2) return false;
-  const usados = new Set(); let firme = false;
+  const usados = new Set(); let firme = false, sobra = false;
   for (const t of visto) {
     const p = t.replace(/\*/g,''), tapado = p !== t; if (!p) continue;
     const i = mios.findIndex((n, k) => !usados.has(k) && (n === p || ((tapado || p.length === 1 || p.length >= 3) && n.startsWith(p))));
-    if (i < 0) return false; usados.add(i); if (p.length >= 2) firme = true;
+    if (i < 0) { sobra = true; continue; } usados.add(i); if (p.length >= 2) firme = true;
   }
+  /* si el banco muestra más nombres de los que guardé, deben estar todos los míos */
+  if (sobra && usados.size < mios.length) return false;
   /* hacen falta dos partes y al menos un nombre, para no confundir a un familiar con los mismos apellidos */
   return firme && usados.size >= 2 && [...usados].some(k => k < Math.max(1, mios.length-2));
 }
@@ -251,7 +253,8 @@ function conciliar(movs, yo){
   if (!yo) return [];
   const banca = t => /^(NEQUI|NU|NUBANK|NU BANK|BANCOLOMBIA|GLOBAL66|GLOBAL 66|RAPPICARD|RAPPIPAY|BRE B|BREB)( S A.*| COLOMBIA)?$/.test(claveComercio(t));
   const L = movs.filter(m => m.origen === 'auto' && m.estado === 'ok' && m.monto > 0 && (!m.clave || banca(m.clave))).map(m => ({ ...m })), por = new Map(L.map(m => [m.id, m])), antes = new Map(L.map(m => [m.id, `${m.tipo}|${m.par||''}`]));
-  const mio = m => esMio(m.comercio, yo), otro = m => !!m.comercio && !mio(m) && !banca(m.comercio);
+  const quien = m => m.comercio || (/(?:enviaste|transferiste|enviado|transferencia|recibiste|pasaste).{0,40}? (?:a|de) (?![\d$])([^.,\d]{3,60}?)(?= en su| desde| a su|[.,]|$)/i.exec(String(m.crudo || '').replace(/^[^:]*: /,'')) || [])[1] || '';
+  const mio = m => esMio(quien(m), yo), otro = m => !!m.comercio && !mio(m) && !banca(m.comercio);
   const limite = (a, b) => mio(a) || mio(b) ? 3e5 : a.tipo === 'traslado' && b.tipo === 'traslado' && !a.par && !b.par ? 6e5 : 6e4;
   const vale = (a, b) => a.banco !== b.banco && a.signo === -b.signo && a.monto === b.monto && !otro(a) && !otro(b) && Math.abs(a.ts-b.ts) <= limite(a, b);
   for (const m of L) if (m.par) {
@@ -282,7 +285,7 @@ const ICO = {
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[n] || ICO.Otros}"/></svg>`;
 
 /* material de cada tarjeta (sombra, cuerpo, luz) y color que proyecta en el fondo */
-const MATE = { Nequi:['#4a0636','#c50a78','#ff62bd','#e0107f','#6b0f6a'], Bancolombia:['#5c3a00','#a86c00','#ffd23a','#e8a200','#9a3d00'], Nu:['#26004d','#7512c0','#c07bff','#7d1ad0','#3a1078'], Global66:['#07174f','#1d4cc9','#79b0ff','#1f58e8','#10307f'], RappiCard:['#0c0b0c','#2b2829','#8b8283','#ff5a1f','#a51f18'] };
+const MATE = { Nequi:['#4a0636','#c50a78','#ff62bd','#e0107f','#6b0f6a'], Bancolombia:['#5c3a00','#a86c00','#ffd23a','#e8a200','#9a3d00'], Nu:['#26004d','#7512c0','#c07bff','#7d1ad0','#3a1078'], Global66:['#07174f','#1d4cc9','#79b0ff','#1f58e8','#10307f'], RappiCard:['#0c0b0c','#2b2829','#8b8283','#ff5a1f','#a51f18'], 'Otra cuenta':['#2c2725','#57504d','#8d8581'], '?':['#2c2725','#57504d','#8d8581'] };
 const mate = b => `--c1:${MATE[b][0]};--c2:${MATE[b][1]};--c3:${MATE[b][2]}`;
 const COLOR = { Restaurantes:'#ff7a45', Mercado:'#3fbf7a', Transporte:'#4aa3ff', 'Compras en línea':'#ffb020', Suscripciones:'#b07cff', Servicios:'#f5d142', Salud:'#ff6b81', Entretenimiento:'#ff5fc4', 'Educación':'#5b8cff', Hogar:'#d79a6b', Ropa:'#4fd0d6', Viajes:'#35c9a5', Trabajo:'#9aa7b8', Personas:'#ff9f7a', Otros:'#a39a95', 'Sin clasificar':'#a39a95' };
 const color = c => COLOR[c] || '#a39a95';
@@ -292,7 +295,7 @@ if (!DEMO && !mem.get('logos1')) { Object.keys(LOGOS).forEach(b => mem.set('logo
 const propio = b => DEMO ? ram['logo_'+b] : mem.get('logo_'+b);
 const logo = (b, s) => propio(b) || LOGOS[b]?.[s ? 1 : 0];
 const marca = b => logo(b) ? `<img class="logo l-${b}" src="${esc(logo(b))}" alt="${b}">` : `<span class="letras">${b}</span>`;
-const sello = b => `<span class="sello" style="background:linear-gradient(140deg,${MATE[b][1]},${MATE[b][2]})">${logo(b,1) ? `<img class="s-${b}" src="${esc(logo(b,1))}" alt="">` : b[0]}</span>`;
+const sello = b => `<span class="sello" style="background:linear-gradient(140deg,${MATE[b][1]},${MATE[b][2]})">${logo(b,1) ? `<img class="s-${b}" src="${esc(logo(b,1))}" alt="">` : BANCOS[b] ? b[0] : '?'}</span>`;
 const alumbrar = b => { const m = MATE[b] || MATE.RappiCard; document.body.style.setProperty('--luz', m[3]); document.body.style.setProperty('--luz2', m[4]); };
 
 /* ---------- Datos: servidor real, o ejemplo en memoria ---------- */
@@ -386,10 +389,21 @@ async function hacer(fn, msg){ try { await cola; await fn(); await cargando?.cat
 const yo = () => DEMO ? 'Felipe Ejemplo Demo Prueba' : mem.get('yo') || '';
 function unirTraslados(){ const c = conciliar(D.movs, yo()); if (c.length) cambiar(c.slice(0,40).map(m => ['PUT','/mov',{ mov:m }])); return c.length; }
 const pareja = x => x.tipo === 'traslado' && D.movs.find(m => m !== x && m.tipo === 'traslado' && (m.id === x.par || m.par === x.id)) || null;
+const OTRA = 'Otra cuenta', espejo = m => !!m && m.id.startsWith('tr');
 /* de qué banco a cuál; si falta el otro aviso, se busca el banco en el texto */
 function ruta(x){
-  if (x.tipo !== 'traslado') return null; const p = pareja(x), otro = p ? p.banco : Object.keys(BANCOS).find(b => b !== x.banco && new RegExp(`\\b${b}\\b`,'i').test(x.crudo || ''));
+  if (x.tipo !== 'traslado') return null; const p = pareja(x), otro = p ? p.banco : x.comercio === OTRA ? OTRA : Object.keys(BANCOS).find(b => b !== x.banco && new RegExp(`\\b${b}\\b`,'i').test(x.crudo || ''));
   return otro ? x.signo < 0 ? [x.banco, otro] : [otro, x.banco] : null;
+}
+/* el usuario dice cuál era la otra cuenta: se crea la mitad que no avisó, para que los saldos cuadren */
+function completar(id, otro){
+  const x = D.movs.find(m => m.id === id), p = x && pareja(x); if (!x || (p && !espejo(p))) return;
+  const ops = p ? [['DELETE','/mov/'+encodeURIComponent(p.id)]] : [], atras = [], q = { ...base(), id:'tr'+Date.now().toString(36)+Math.random().toString(36).slice(2,7), ts:x.ts, banco:otro, tipo:'traslado', signo:-x.signo, monto:x.monto, par:x.id };
+  const limpio = x.comercio === OTRA ? '' : x.comercio;
+  if (otro === OTRA) ops.push(['PUT','/mov',{ mov:{ ...x, comercio:OTRA, par:null, origen:x.origen === 'auto' ? 'editado' : x.origen } }]);
+  else { ops.push(['PUT','/mov',{ mov:q }], ['PUT','/mov',{ mov:{ ...x, comercio:limpio, par:q.id } }]); atras.push(['DELETE','/mov/'+q.id]); }
+  if (p) atras.push(['PUT','/mov',{ mov:{ ...p } }]); atras.push(['PUT','/mov',{ mov:{ ...x } }]);
+  cerrar(); const v = x.signo < 0 ? [x.banco, otro] : [otro, x.banco]; cambiar(ops, `De ${v[0].replace('Otra','otra')} a ${v[1].replace('Otra','otra')}`, () => cambiar(atras));
 }
 /* en las listas, los dos avisos de un traslado son una sola fila */
 const unir = l => { const ids = new Set(l.map(x => x.id)); return l.filter(x => { const p = x.signo > 0 && pareja(x); return !(p && ids.has(p.id)); }); };
@@ -416,19 +430,19 @@ const corta = ts => { const f = enBogota(ts); return `${f.d} ${MESES[f.m].slice(
 const hora = ts => { const f = enBogota(ts); return `${f.h%12||12}:${String(f.mi).padStart(2,'0')} ${f.h<12?'a.':'p.'}\u00a0m.`.replace(' ','\u00a0'); };
 const nombreDia = ts => { const f = enBogota(ts), dif = Math.round((deBogota(...Object.values(enBogota(ahora())).slice(0,3)) - deBogota(f.y,f.m,f.d))/864e5); return dif === 0 ? 'Hoy' : dif === 1 ? 'Ayer' : `${DIAS[f.dow]} ${f.d} de ${MESES[f.m]}`; };
 const cuando = ts => { const d = nombreDia(ts); return d === 'Hoy' || d === 'Ayer' ? d : corta(ts); };
-const nombre = x => { const v = ruta(x); return v ? `De ${v[0]} a ${v[1]}` : x.tipo === 'traslado' && esMio(x.comercio, yo()) ? (x.signo > 0 ? `Traslado a ${x.banco}` : `Traslado desde ${x.banco}`) : nombreSuelto(x); };
-const nombreSuelto = x => x.comercio || (x.tipo === 'traslado' ? (x.banco === 'RappiCard' ? 'Pago de la tarjeta' : x.signo > 0 ? 'Traslado recibido' : 'Traslado enviado') : x.signo > 0 ? 'Te enviaron plata' : 'Envío de plata');
+const nombre = x => { const v = ruta(x); return v ? `De ${v[0].replace('Otra','otra')} a ${v[1].replace('Otra','otra')}` : x.tipo === 'traslado' ? x.banco === 'RappiCard' && x.signo > 0 ? 'Pago de RappiCard' : (x.signo > 0 ? `Traslado a ${x.banco}` : `Traslado desde ${x.banco}`) : nombreSuelto(x); };
+const nombreSuelto = x => x.comercio || (x.signo > 0 ? 'Te enviaron plata' : 'Envío de plata');
 
 /* ---------- Piezas ---------- */
-const filaMov = (x, fecha, i=0) => { const v = ruta(x), tr = x.tipo === 'traslado';
-  return `<button class="mov${nuevos.has(x.id) ? ' nuevo' : ''}" style="--i:${Math.min(i,12)}" data-mov="${esc(x.id)}">${v ? `<span class="par">${v.map(sello).join('')}</span>` : `<span class="ico" style="--k:${tr ? '#a39a95' : x.tipo === 'ingreso' ? '#3fbf7a' : color(x.categoria)}">${ic(tr ? 'traslado' : x.tipo === 'ingreso' ? 'ingreso' : x.categoria || 'duda')}</span>`}<span class="t"><b>${esc(nombre(x))}</b><small>${v ? '' : `<i class="punto" style="background:${BANCOS[x.banco]?.color}"></i>`}${x.estado === 'dup' ? '¿Aviso repetido?' : x.estado === 'revisar' ? 'Falta el valor' : tr ? (v ? 'Entre tus cuentas' : 'Traslado') : esc(x.categoria || (x.tipo === 'ingreso' ? 'Ingreso' : 'Por clasificar'))} · ${fecha ? cuando(x.ts) : hora(x.ts)}</small></span><span class="n ${x.tipo === 'ingreso' ? 'mas' : tr || x.estado === 'dup' ? 'mute' : ''}">${v ? $$(x.monto) : $$(x.monto*x.signo, '+')}</span></button>`; };
+const filaMov = (x, fecha, i=0) => { const tr = x.tipo === 'traslado', r = ruta(x), v = r || (tr && (x.signo > 0 ? ['?', x.banco] : [x.banco, '?']));
+  return `<button class="mov${nuevos.has(x.id) ? ' nuevo' : ''}" style="--i:${Math.min(i,12)}" data-mov="${esc(x.id)}">${v ? `<span class="par">${v.map(sello).join('')}</span>` : `<span class="ico" style="--k:${tr ? '#a39a95' : x.tipo === 'ingreso' ? '#3fbf7a' : color(x.categoria)}">${ic(tr ? 'traslado' : x.tipo === 'ingreso' ? 'ingreso' : x.categoria || 'duda')}</span>`}<span class="t"><b>${esc(nombre(x))}</b><small>${v ? '' : `<i class="punto" style="background:${BANCOS[x.banco]?.color}"></i>`}${x.estado === 'dup' ? '¿Aviso repetido?' : x.estado === 'revisar' ? 'Falta el valor' : tr ? (r ? 'Entre tus cuentas' : x.signo > 0 ? '¿De qué cuenta?' : '¿A qué cuenta?') : esc(x.categoria || (x.tipo === 'ingreso' ? 'Ingreso' : 'Por clasificar'))} · ${fecha ? cuando(x.ts) : hora(x.ts)}</small></span><span class="n ${x.tipo === 'ingreso' ? 'mas' : tr || x.estado === 'dup' ? 'mute' : ''}">${v ? $$(x.monto) : $$(x.monto*x.signo, '+')}</span></button>`; };
 const opcion = (v, txt, on, attr) => `<button type="button" class="op" ${attr}="${esc(v)}" aria-pressed="${!!on}">${esc(txt)}</button>`;
 
 const espera = () => D.bandeja ? `<p class="pad s" role="status" style="margin:12px 0">Leyendo ${D.bandeja === 1 ? '1 aviso nuevo' : D.bandeja + ' avisos nuevos'}…</p>` : '';
 /* Lo que falta para dejar la app lista */
 function pasos(){
-  if (DEMO || mem.get('listo')) return ''; const f = [['nombre','Tu nombre, para reconocer tus traslados',!!mem.get('yo')],['saldos','El saldo de tus cuentas',!!Object.keys(D.cuentas).length],['lims','Un límite de gasto por categoría',!!Object.keys(D.presupuestos).length]];
-  if (f.every(x => x[2])) return ''; return `<section class="bloque pad"><div class="card"><div class="fila entre"><h2>Termina de configurarla</h2><button class="link" data-listo>Omitir</button></div><div class="lista">${f.map(([k,t,ok]) => `<button data-${k} class="${ok?'hecho':''}"><span class="marca">${ok ? ic('listo') : ''}</span>${t}</button>`).join('')}</div></div></section>`;
+  const ya = mem.get('listo'); if (DEMO || ya === '2' || (ya && yo())) return ''; const f = [['nombre','Tu nombre, para reconocer tus traslados',!!mem.get('yo')],['saldos','El saldo de tus cuentas',!!Object.keys(D.cuentas).length],['lims','Un límite de gasto por categoría',!!Object.keys(D.presupuestos).length]];
+  if (f.every(x => x[2])) return ''; if (ya) f.splice(1); return `<section class="bloque pad"><div class="card"><div class="fila entre"><h2>Termina de configurarla</h2><button class="link" data-listo>Omitir</button></div><div class="lista">${f.map(([k,t,ok]) => `<button data-${k} class="${ok?'hecho':''}"><span class="marca">${ok ? ic('listo') : ''}</span>${t}</button>`).join('')}</div></div></section>`;
 }
 /* curva de gasto acumulado del mes contra el anterior; se puede recorrer con el dedo */
 function curva(k, mini){
@@ -619,11 +633,13 @@ function editarSaldo(b){
   abrir(b, `<form id="fcta" data-b="${b}" style="display:grid;gap:16px"><p class="mute">¿Cuánto tienes ahora en ${b}? Escríbelo tal como sale en el banco.</p>${campoMonto(D.cuentas[b],'fsaldo')}<p class="s mute" id="difcta"></p><button class="boton">Guardar saldo</button></form>`);
 }
 function verTraslado(x){
-  const v = ruta(x), p = pareja(x);
-  abrir('Traslado', `<div style="text-align:center"><p class="n" style="font-size:38px;font-weight:600;letter-spacing:-.03em">${$$(x.monto)}</p><p class="mute">Pasaste ${$$(x.monto)} de ${v[0]} a ${v[1]}<br>${nombreDia(x.ts)}, ${hora(x.ts)}</p></div>
-    <div class="paso">${v.map(b => `<b style="${mate(b)}">${logo(b) ? `<img src="${esc(logo(b))}" alt="${b}">` : b}</b>`).join(ic('flecha'))}</div><p class="s mute" style="text-align:center">No cuenta como gasto ni como ingreso.</p>
+  const r = ruta(x), p = pareja(x), v = r || (x.signo > 0 ? ['?', x.banco] : [x.banco, '?']), elige = !r || espejo(p) || espejo(x) || x.comercio === OTRA, a = espejo(x) && p ? p : x, puede = [...Object.keys(BANCOS).filter(b => b !== a.banco && (a.signo < 0 || BANCOS[b].tipo === 'debito')), OTRA];
+  abrir('Traslado', `<div style="text-align:center"><p class="n" style="font-size:38px;font-weight:600;letter-spacing:-.03em">${$$(x.monto)}</p><p class="mute">${r ? `Pasaste ${$$(x.monto)} de ${v[0].replace('Otra','otra')} a ${v[1].replace('Otra','otra')}<br>` : ''}${nombreDia(x.ts)}, ${hora(x.ts)}</p></div>
+    <div class="paso">${v.map(b => `<b style="${mate(b)}">${logo(b) ? `<img src="${esc(logo(b))}" alt="${b}">` : b === '?' ? '<span style="font-size:26px">?</span>' : b}</b>`).join(ic('flecha'))}</div>
+    ${elige ? `<div><p style="font-weight:600">${a.signo > 0 ? '¿De qué cuenta salió?' : '¿A qué cuenta llegó?'}</p>${r ? '' : '<p class="s mute" style="margin-top:4px">El aviso del banco no lo dice. Elígela y el saldo de las dos cuentas queda al día.</p>'}<div class="ops" style="margin-top:12px">${puede.map(b => `<button type="button" class="op" data-otro="${b}" data-id="${esc(a.id)}" aria-pressed="${!!r && v.includes(b)}">${b}</button>`).join('')}</div></div>` : ''}
+    <p class="s mute" style="text-align:center">No cuenta como gasto ni como ingreso.</p>
     ${[x,p].filter(m => m?.crudo).map(m => `<pre>${esc(m.banco)}: ${esc(m.crudo)}</pre>`).join('')}
-    <button class="boton sec" data-separar="${esc(x.id)}">No es un traslado mío</button><button class="boton sec" data-borrar="${esc(x.id)}">Eliminar</button>`);
+    ${p ? '' : `<button class="boton sec" data-editar="${esc(x.id)}">Editar</button>`}<button class="boton sec" data-separar="${esc(a.id)}">No es un traslado mío</button><button class="boton sec" data-borrar="${esc(x.id)}">Eliminar</button>`);
 }
 function pedirNombre(){ abrir('Tu nombre', `<form id="fyo" style="display:grid;gap:16px"><p class="mute">Escríbelo completo, como aparece en tus bancos. La app lo reconoce aunque salga recortado o con asteriscos.</p><label>Nombres y apellidos<input id="nombreyo" autocomplete="name" autocapitalize="words" value="${esc(mem.get('yo') || '')}" required></label><p class="s mute">Queda en este teléfono y en tu servidor de Google, nunca en GitHub.</p><button class="boton">Guardar</button></form>`); }
 function saldos(){ abrir('Tus saldos', `<form id="fsaldos" style="display:grid;gap:14px"><p class="mute">Escribe cuánto tienes ahora en cada cuenta. Desde aquí la app lo mantiene al día.</p>${Object.keys(BANCOS).filter(b => BANCOS[b].tipo === 'debito').map(b => `<label class="fila entre" style="display:flex;color:var(--ink);font-size:16px"><span><i class="punto" style="background:${BANCOS[b].color}"></i>${b}</span><input id="sal${b}" data-sb="${b}" data-plata inputmode="numeric" placeholder="$0" value="${b in D.cuentas ? '$'+nf.format(D.cuentas[b]) : ''}" style="width:160px;flex:none;text-align:right"></label>`).join('')}<button class="boton">Guardar saldos</button></form>`); }
@@ -662,15 +678,17 @@ document.addEventListener('click', async e => {
   else if (d.quitalogo) { mem.set('logo_'+d.quitalogo, null); sucia = true; iconos(); }
   else if ('volver' in d) volver();
   else if (d.saldo) editarSaldo(d.saldo);
-  else if ('listo' in d) { mem.set('listo','1'); pintar(); }
-  else if (d.separar) { const x = D.movs.find(m => m.id === d.separar), l = [x, pareja(x)].filter(Boolean), v = l.map(m => ({ ...m })); cerrar(); cambiar(l.map(m => ['PUT','/mov',{ mov:{ ...m, tipo:m.signo > 0 ? 'ingreso' : 'gasto', par:null, categoria:null, origen:'editado' } }]), 'Quedaron por separado', () => cambiar(v.map(m => ['PUT','/mov',{ mov:m }]))); }
+  else if ('listo' in d) { mem.set('listo', mem.get('listo') ? '2' : '1'); pintar(); }
+  else if (d.separar) { const x = D.movs.find(m => m.id === d.separar), l = [x, pareja(x)].filter(Boolean), v = l.map(m => ({ ...m })); cerrar(); cambiar(l.map(m => espejo(m) ? ['DELETE','/mov/'+encodeURIComponent(m.id)] : ['PUT','/mov',{ mov:{ ...m, tipo:m.signo > 0 ? 'ingreso' : 'gasto', comercio:m.comercio === OTRA ? '' : m.comercio, par:null, categoria:null, origen:'editado' } }]), l.length > 1 && !l.some(espejo) ? 'Quedaron por separado' : 'Ya no es un traslado', () => cambiar(v.map(m => ['PUT','/mov',{ mov:m }]))); }
   else if (d.tab) ir({ tab:d.tab, mes:0, filtro:'todos', q:'', cat:'' });
   else if ('ojo' in d) { oculto = !oculto; mem.set('oculto', oculto ? '1' : null); document.body.classList.toggle('oculto', oculto); b.innerHTML = ic(oculto ? 'noojo' : 'ojo'); b.setAttribute('aria-label', (oculto ? 'Mostrar' : 'Ocultar')+' valores'); htmlPrevio = V[S.tab](); }
   else if ('nuevo' in d) editar(base(), true);
   else if (d.rap) { const x = D.movs.find(m => m.id === d.id), v = { ...x }; cambiar([['PUT','/mov',{ mov:{ ...x, categoria:d.rap, origen:x.origen === 'auto' && !x.clave ? 'editado' : x.origen }, aprender:true }]], 'Guardado en ' + d.rap, () => cambiar([['PUT','/mov',{ mov:v }]])); }
   else if (d.nodup) cambiar([['PUT','/mov',{ mov:{ ...D.movs.find(m => m.id === d.nodup), estado:'ok' } }]], 'Quedaron los dos pagos');
   else if (d.borrar) borrar(d.borrar);
-  else if (d.mov) { const x = D.movs.find(m => m.id === d.mov); if (x) ruta(x) ? verTraslado(x) : editar(x); }
+  else if (d.mov) { const x = D.movs.find(m => m.id === d.mov); if (x) x.tipo === 'traslado' ? verTraslado(x) : editar(x); }
+  else if (d.editar) { const x = D.movs.find(m => m.id === d.editar); if (x) editar(x); }
+  else if (d.otro) completar(d.id, d.otro);
   else if (d.cta) abrirCuenta(d.cta, b);
   else if ('lims' in d) limites();
   else if (d.ver) ir({ tab:'movs', filtro:d.ver, mes:0, cat:'', q:'' });

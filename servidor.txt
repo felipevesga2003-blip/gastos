@@ -128,12 +128,14 @@ function leerNota(txt){
 function esMio(txt, yo){
   const partir = t => sinTildes(t).toUpperCase().replace(/[^A-Z*]+/g,' ').split(' ').filter(x => x && !/^(DE|DEL|LA|LOS|Y)$/.test(x));
   const mios = partir(yo || ''), visto = partir(txt || ''); if (mios.length < 2 || visto.length < 2) return false;
-  const usados = new Set(); let firme = false;
+  const usados = new Set(); let firme = false, sobra = false;
   for (const t of visto) {
     const p = t.replace(/\*/g,''), tapado = p !== t; if (!p) continue;
     const i = mios.findIndex((n, k) => !usados.has(k) && (n === p || ((tapado || p.length === 1 || p.length >= 3) && n.startsWith(p))));
-    if (i < 0) return false; usados.add(i); if (p.length >= 2) firme = true;
+    if (i < 0) { sobra = true; continue; } usados.add(i); if (p.length >= 2) firme = true;
   }
+  /* si el banco muestra más nombres de los que guardé, deben estar todos los míos */
+  if (sobra && usados.size < mios.length) return false;
   /* hacen falta dos partes y al menos un nombre, para no confundir a un familiar con los mismos apellidos */
   return firme && usados.size >= 2 && [...usados].some(k => k < Math.max(1, mios.length-2));
 }
@@ -142,7 +144,8 @@ function conciliar(movs, yo){
   if (!yo) return [];
   const banca = t => /^(NEQUI|NU|NUBANK|NU BANK|BANCOLOMBIA|GLOBAL66|GLOBAL 66|RAPPICARD|RAPPIPAY|BRE B|BREB)( S A.*| COLOMBIA)?$/.test(claveComercio(t));
   const L = movs.filter(m => m.origen === 'auto' && m.estado === 'ok' && m.monto > 0 && (!m.clave || banca(m.clave))).map(m => ({ ...m })), por = new Map(L.map(m => [m.id, m])), antes = new Map(L.map(m => [m.id, `${m.tipo}|${m.par||''}`]));
-  const mio = m => esMio(m.comercio, yo), otro = m => !!m.comercio && !mio(m) && !banca(m.comercio);
+  const quien = m => m.comercio || (/(?:enviaste|transferiste|enviado|transferencia|recibiste|pasaste).{0,40}? (?:a|de) (?![\d$])([^.,\d]{3,60}?)(?= en su| desde| a su|[.,]|$)/i.exec(String(m.crudo || '').replace(/^[^:]*: /,'')) || [])[1] || '';
+  const mio = m => esMio(quien(m), yo), otro = m => !!m.comercio && !mio(m) && !banca(m.comercio);
   const limite = (a, b) => mio(a) || mio(b) ? 3e5 : a.tipo === 'traslado' && b.tipo === 'traslado' && !a.par && !b.par ? 6e5 : 6e4;
   const vale = (a, b) => a.banco !== b.banco && a.signo === -b.signo && a.monto === b.monto && !otro(a) && !otro(b) && Math.abs(a.ts-b.ts) <= limite(a, b);
   for (const m of L) if (m.par) {
