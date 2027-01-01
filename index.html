@@ -296,6 +296,38 @@ function conciliar(movs, yo){
   }
   return L.filter(m => antes.get(m.id) !== `${m.tipo}|${m.par||''}`);
 }
+/* Lee "pagué dos Uber, uno de 20 y uno de 17 con Nequi" sin ayuda de Gemini, para cuando no responde */
+const PALABRAS = { un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,trece:13,catorce:14,quince:15,dieciseis:16,diecisiete:17,dieciocho:18,diecinueve:19,veinte:20,veintiun:21,veintiuno:21,veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,veintiseis:26,veintisiete:27,veintiocho:28,veintinueve:29,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,cien:100,ciento:100,doscientos:200,trescientos:300,cuatrocientos:400,quinientos:500,seiscientos:600,setecientos:700,ochocientos:800,novecientos:900 };
+function leerDicho(texto){
+  let t = ' '+sinTildes(texto).toLowerCase().replace(/[“”"¿?¡!]/g,'').replace(/;|\.(?=\s|$)/g,',').replace(/\s+/g,' ')+' ';
+  /* "treinta y cinco mil" a 35 mil; un "uno" o "dos" suelto se queda como palabra, porque casi siempre cuenta cosas */
+  const W = Object.keys(PALABRAS).join('|');
+  t = t.replace(new RegExp(`\\b(?:${W})(?: y (?:${W})(?! de\\b)| (?:${W}))*\\b`,'g'), (x, i0, todo) => { const u = /^ (mil|lucas|barras|palos?|millon(es)?)\b/.test(todo.slice(i0+x.length)), p = x.split(' '), v = []; let n = 0; p.forEach((w,i) => { if (w !== 'y') { const q = PALABRAS[w], a = v.at(-1); if (v.length && !(q < a && (a >= 100 || (a >= 20 && q < 10)))) n = NaN; v.push(q); n += q; } }); return isNaN(n) || (!u && n < 10) ? x : String(n); });
+  t = t.replace(/(^ |[^\d] )mil (\d{1,3})\b(?! mil)/g,(_,a,b) => a+(1000+ +b)+' ').replace(/(\d+) mil (\d{1,3})\b(?! mil)(?=\s*(?:,|en|con|de|y|$))/g,(_,a,b) => String(a*1000+ +b));
+  const Q = []; const re = /(\$ ?)?(?<![\w.,])(\d[\d.,]*\d|\d)( ?(?:mil|k|lucas|barras|palos?|millon(?:es)?)\b)?/g; let m;
+  while (m = re.exec(t)) {
+    const u = (m[3] || '').trim(), sig = t.slice(re.lastIndex), ant = t.slice(0,m.index); let v = /palo|mill/.test(u) ? parseFloat(m[2].replace(',','.'))*1e6 : u ? parseFloat(m[2].replace(',','.'))*1000 : leerMonto(m[2]);
+    if (!u && !m[1] && v < 1000) { if (/^\s*(a\.? ?m|p\.? ?m|de (enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)|:)/.test(sig) || /\b(a las?|el|dia) $/.test(ant) || !/^\s*($|,|(y|e|en|con|de|del|por|para|a|al|pesos|desde|otr[oa]|ayer|hoy)\b)/.test(sig)) continue; if (!/^\s*pesos/.test(sig)) v *= 1000; }
+    if (v) Q.push({ v, a:m.index, z:re.lastIndex });
+  }
+  if (!Q.length) return [];
+  const CTA = [[/\brappi ?card\b|\brappi (de )?credito\b|\btarjeta de rappi\b/,'RappiCard'],[/\brappi ?cuenta\b|\brappi (de )?debito\b/,'RappiCuenta'],[/\bnequi\b/,'Nequi'],[/\bbancolombia\b/,'Bancolombia'],[/\bglobal ?(66|sesenta y seis)?\b/,'Global66'],[/\b(nu|nubank|nu ?bank)\b/,'Nu'],[/\b(?:con|desde|de) (?:la |el )?rappi\b/,'RappiCard']];
+  const cuentas = s => CTA.map(([r,b]) => { const q = r.exec(s); return q && { b, i:q.index }; }).filter(Boolean).sort((a,b) => a.i-b.i).map(x => x.b);
+  const SIN = /\b(?:me|hoy|ayer|anteayer|gast[eo]|pague|pago|compre|hice|fue|fueron|costo|costaron|salio|en|a|al|de|del|por|para|con|y|e|uno|una|un|unos|unas|otro|otra|otros|otras|el|la|los|las|mi|mis|tambien|luego|despues|cada|dos|tres|cuatro|cinco|pesos|plata|recibi|entraron|pagaron|enviaron|mandaron|consignaron|envie|mande|le|\d+)\b/g;
+  const limpio = s => { let x = s; CTA.forEach(([r]) => { x = x.replace(new RegExp(`(?:\\b(?:con|desde|de|en|a|por) )?(?:la |el |mi )?(?:${r.source})`,'g'),' '); }); return x; };
+  const nom = s => { const x = limpio(s).split(',').map(y => y.replace(SIN,' ').replace(/\s+/g,' ').trim()).filter(Boolean).at(-1) || ''; return x.split(' ').slice(0,4).join(' '); };
+  const lugar = s => { const x = /^\s*(?:pesos )?(?:en|a|al|de|del|por|para) (?:el |la |los |las |un |una |unos |unas )?(.+?)(?=,| y | con | desde | ayer| hoy|$)/.exec(limpio(s)); return x ? nom(x[1]) : ''; };
+  const todas = cuentas(t), cabeza = nom(t.slice(0,Q[0].a)), hoy = enBogota(Date.now()), dia = /\bayer\b/.test(t) ? 1 : 0, f = enBogota(deBogota(hoy.y,hoy.m,hoy.d,12)-dia*864e5), fecha = `${f.y}-${String(f.m+1).padStart(2,'0')}-${String(f.d).padStart(2,'0')}`;
+  let previo = cabeza, antesDe = true;
+  return Q.slice(0,12).map((q,i) => {
+    const ini = i ? Q[i-1].z : 0, izq = t.slice(ini,q.a), der = t.slice(q.z, Q[i+1]?.a ?? t.length), c = cuentas(der.split(/,| y /)[0]), frase = t.slice(ini, Q[i+1] ? q.z : t.length)+' '+der.split(/,| y /)[0];
+    const tras = /\b(pase|traslade|transferi|movi)\b/.test(izq) && cuentas(izq+der).length > 1, ing = !tras && /\b(me (pagaron|enviaron|mandaron|entraron|entro|consignaron|pago|envio|mando|llegaron|llego|paso|pasaron)|recibi|gane)\b/.test(izq);
+    /* si no dice otra cosa, vale lo último que nombró: "dos Uber, uno de 20 y uno de 17" */
+    const trozo = izq.split(/,| y /).at(-1), propio = lugar(der) || (i ? nom(trozo) : cabeza), quien = propio || previo; if (quien) previo = quien;
+    const par = tras ? cuentas(izq+der) : [], cat = categoriaPorRegla(claveComercio(quien)) || (/almuerz|desayun|comida|cena|onces|tinto|cafe|helado|empanada|hamburg|restaurant|cerveza/.test(quien) ? 'Restaurantes' : /mercado|tienda/.test(quien) ? 'Mercado' : /bus|taxi|gasolina|pasaje|moto/.test(quien) ? 'Transporte' : /cine|concierto|juego|fiesta/.test(quien) ? 'Entretenimiento' : /medic|doctor|farmac/.test(quien) ? 'Salud' : /arriendo|aseo/.test(quien) ? 'Hogar' : ''), cosa = /^(almuerz|desayun|comida|cena|onces|tinto|cafe|helado|mercado|gasolina|bus|taxi|pasaje|arriendo|cine|empanada|cerveza)/.test(quien), N = quien.replace(/^./,x => x.toUpperCase()).replace(/^([a-z]?\d\w*|D\d)$/i,x => x.toUpperCase());
+    return { tipo:tras ? 'traslado' : ing ? 'ingreso' : 'gasto', monto:q.v, quien:tras || cosa ? '' : N, es_comercio:!tras && !cosa && !!categoriaPorRegla(claveComercio(quien)), categoria:cat, cuenta:tras ? par[0] : c[0] || (new Set(todas).size === 1 ? todas[0] : ''), destino:par[1] || '', fecha, hora:'', nota:cosa ? N : '' };
+  });
+}
 
 const DEMO = !window.SERVIDOR;
 const $ = s => document.querySelector(s);
@@ -357,13 +389,13 @@ const local = {
   'PUT /cuenta': b => { D.cuentas[b.id] = b.saldo; return {}; }, 'PUT /presupuesto': b => { if (b.monto > 0) D.presupuestos[b.cat] = b.monto; else delete D.presupuestos[b.cat]; return {}; }
 };
 /* text/plain evita la consulta previa del navegador, que Apps Script no responde */
-async function pedir(p){
-  let r; try { r = await fetch(mem.get('url'), { method:'POST', headers:{ 'content-type':'text/plain;charset=utf-8' }, body:JSON.stringify(p) }); } catch { throw new Error('No hay conexión con tu hoja. Revisa internet o la dirección.'); }
+async function pedir(p, signal){
+  let r; try { r = await fetch(mem.get('url'), { method:'POST', headers:{ 'content-type':'text/plain;charset=utf-8' }, body:JSON.stringify(p), signal }); } catch { throw new Error('No hay conexión con tu hoja. Revisa internet o la dirección.'); }
   try { return JSON.parse(await r.text()); } catch { throw new Error('Esa dirección no respondió como la app. Revisa que la implementación permita acceso a “Cualquier persona”.'); }
 }
-async function llamar(metodo, ruta, cuerpo){
+async function llamar(metodo, ruta, cuerpo, signal){
   if (DEMO) { const [, r, id] = ruta.split('/'); return local[`${metodo} /${r}`](cuerpo, id && decodeURIComponent(id)); }
-  const j = await pedir({ metodo, ruta, cuerpo, clave:mem.get('clave') || '' });
+  const j = await pedir({ metodo, ruta, cuerpo, clave:mem.get('clave') || '' }, signal);
   if (j.codigo === 401) { mem.set('clave', null); mem.set('datos', null); entrar(); throw new Error('Clave incorrecta'); }
   if (j.error && metodo + ruta !== 'POST/clasificar') throw new Error(j.error);
   return j;
@@ -371,7 +403,7 @@ async function llamar(metodo, ruta, cuerpo){
 const TODOS = { ...BANCOS };
 /* un servidor anterior no conoce la RappiCuenta y la guardaría mal: se muestra cuando ya está al día */
 function ajustarBancos(){ const ver = DEMO || !D.version || D.version >= 5; if (ver === 'RappiCuenta' in BANCOS) return; for (const b in BANCOS) delete BANCOS[b]; for (const b in TODOS) if (ver || b !== 'RappiCuenta') BANCOS[b] = TODOS[b]; }
-const VERSION_SERVIDOR = 6; let codigoServidor = '';
+const VERSION_SERVIDOR = 7; let codigoServidor = '';
 let errorIA = '', ocupada = false;
 /* Si un aviso quedó descartado y esta versión de la app ya sabe leerlo, lo registra sola */
 let rescatando = false;
@@ -602,7 +634,7 @@ async function grabar(){
   try { ctx = new AC(); ctx.resume(); pista = await navigator.mediaDevices.getUserMedia({ audio:{ channelCount:1, echoCancellation:true, noiseSuppression:true, autoGainControl:true } }); }
   catch (e) { ctx?.close?.(); return escribirla(e.name === 'NotAllowedError' ? 'No tengo permiso para usar el micrófono. Puedes escribirlo, o usar el dictado del teclado.' : 'No pude abrir el micrófono. Puedes escribirlo, o usar el dictado del teclado.'); }
   await ctx.resume().catch(() => {});
-  abrir('Nota de voz', `<div class="onda" aria-hidden="true"><svg viewBox="0 0 320 120"><path/></svg></div><p id="vozt" style="text-align:center;font-weight:600;font-size:19px" role="status">Te escucho</p><p class="mute" style="text-align:center">Di cuánto, en qué y con qué cuenta.<br>“Gasté 20 mil en D1 con Nequi y 35 mil en almuerzo”</p><button class="boton" data-vozlista>Listo</button><button class="link" data-vozescribir style="justify-self:center">Mejor lo escribo</button>`);
+  abrir('Nota de voz', `<div class="onda" aria-hidden="true"><svg viewBox="0 0 320 120"><path/></svg></div><p id="vozt" style="text-align:center;font-weight:600;font-size:19px" role="status">Te escucho</p><p class="mute" style="text-align:center">Di cuánto, en qué y con qué cuenta.<br>“Pagué dos Uber, uno de 20 y uno de 17 con Nequi”</p><button class="boton" data-vozlista>Listo</button><button class="link" data-vozescribir style="justify-self:center">Mejor lo escribo</button>`);
   const fuente = ctx.createMediaStreamSource(pista), nodo = ctx.createScriptProcessor(4096,1,1), mudo = ctx.createGain(), m = mic.a = { ctx, pista, fuente, nodo, trozos:[], hz:ctx.sampleRate, r:0, seg:0, hablo:0, calla:0, piso:.02 }; mudo.gain.value = 0; mic.nivel = 0;
   nodo.onaudioprocess = e => { if (mic.a !== m) return; const d = e.inputBuffer.getChannelData(0), dt = d.length/m.hz; m.trozos.push(new Float32Array(d)); let s = 0; for (let i=0;i<d.length;i+=4) s += d[i]*d[i]; const v = Math.sqrt(s/(d.length/4)); m.seg += dt; m.piso = Math.min(m.piso*1.02, Math.max(.002,v)); mic.nivel = v;
     if (v > Math.max(.012, m.piso*2.6)) { m.hablo += dt; m.calla = 0; } else m.calla += dt;
@@ -614,15 +646,28 @@ async function grabar(){
 }
 function escribirla(msg = ''){ soltarMic(); abrir('Cuéntame qué gastaste', `<form id="fvoz" style="display:grid;gap:14px">${msg ? `<p class="mute">${esc(msg)}</p>` : ''}<textarea id="vozx" aria-label="Qué gastaste" placeholder="20 mil en D1 con Nequi y 35 mil en almuerzo" required></textarea><button class="boton">Entender</button><button type="button" class="boton sec" data-voz>Usar el micrófono</button></form>`); }
 const pensando = () => abrir('Nota de voz', '<div class="onda piensa" aria-hidden="true"><svg viewBox="0 0 320 120"><path d="M14 60C80 60 90 24 160 24"/><path d="M160 60"/></svg><i></i><i></i><i></i></div><p role="status" style="text-align:center;font-weight:600;font-size:19px;padding-bottom:18px">Separando tus gastos…</p>');
-async function entender(texto){
-  const m = mic.a; if (!m && !texto) return; let cuerpo = { texto }; if (m) { if (m.seg < .6) return; const t = m.trozos, hz = m.hz; soltarMic(); cuerpo = { audio:aWav(t,hz) }; }
+/* Nunca espera sin límite: si en 7 s no hay respuesta, pide otra por un modelo distinto y usa la primera que llegue */
+function preguntar(cuerpo, tope){
+  const c = new AbortController();
+  return new Promise((si, no) => {
+    let vivas = 0, error, cerrada = false, segunda = false; const fin = (f, v) => { if (cerrada) return; cerrada = true; clearTimeout(t1); clearTimeout(t2); c.abort(); f(v); };
+    const ir = via => { vivas++; llamar('POST','/voz',{ ...cuerpo, via }, c.signal).then(r => fin(si, r), e => { error = e; vivas--; if (!segunda) otra(); else if (!vivas) fin(no, error); }); };
+    const otra = () => { if (segunda || cerrada) return; segunda = true; ir(1); };
+    const t1 = setTimeout(() => { otra(); const p = $('.piensa + p'); if (p) p.textContent = 'Un momento más…'; }, 7000), t2 = setTimeout(() => fin(no, new Error('Gemini está tardando demasiado.')), tope); ir(0);
+  });
+}
+async function entender(texto, audio){
+  const m = mic.a; if (!m && !texto && !audio) return; if (m) { if (m.seg < .6) return; const t = m.trozos, hz = m.hz; soltarMic(); audio = aWav(t,hz); }
   pensando(); const turno = entender.n = (entender.n || 0)+1, sigue = () => turno === entender.n && hoja.open && $('.piensa');
-  try { const r = await llamar('POST','/voz',cuerpo); if (!sigue()) return; dicho = r.texto || ''; dichos = (r.movs || []).map(armar).filter(Boolean); if (!dichos.length) return escribirla(dicho ? `Entendí “${dicho}”, pero no encontré un valor. Dímelo con el monto.` : 'No te entendí bien. Inténtalo otra vez, o escríbelo.'); verDichos(); }
-  catch (e) { if (sigue()) escribirla(e.message); }
+  let r, falla; try { r = await preguntar(texto ? { texto } : { audio }, texto ? 14000 : 40000); } catch (e) { falla = e; } if (!sigue()) return;
+  dicho = r?.texto || texto || ''; dichos = (r?.movs || []).map(armar).filter(Boolean); if (!dichos.length && dicho) dichos = leerDicho(dicho).map(armar).filter(Boolean);
+  if (dichos.length) return verDichos();
+  if (falla && audio) { mic.nota = audio; return abrir('Nota de voz', `<p>${esc(falla.message)}</p><p class="mute">Tu nota sigue aquí, no tienes que grabarla de nuevo.</p><button class="boton" data-vozotra>Intentar otra vez</button><button class="boton sec" data-vozescribir>Escribirlo</button>`); }
+  escribirla(falla ? falla.message : dicho ? `Entendí “${dicho}”, pero no encontré un valor. Dímelo con el monto.` : 'No te entendí bien. Inténtalo otra vez, o escríbelo.');
 }
 /* de lo que entendió Gemini a un movimiento de la app */
 function armar(r){
-  const monto = Math.round(Number(r.monto) || 0); if (!monto) return null; const tras = r.tipo === 'traslado', dice = BANCOS[r.cuenta] ? r.cuenta : '', uso = {}; D.movs.forEach(x => { if (x.tipo === 'gasto' && x.origen !== 'voz?') uso[x.banco] = (uso[x.banco]||0)+1; });
+  let monto = Math.round(Number(r.monto) || 0); if (!monto) return null; if (monto < 1000 && !/\bpesos\b/i.test(dicho)) monto *= 1000; const tras = r.tipo === 'traslado', dice = BANCOS[r.cuenta] ? r.cuenta : '', uso = {}; D.movs.forEach(x => { if (x.tipo === 'gasto' && x.origen !== 'voz?') uso[x.banco] = (uso[x.banco]||0)+1; });
   const h = enBogota(ahora()), f = /^(\d{4})-(\d\d)-(\d\d)$/.exec(r.fecha || ''), hh = /^(\d\d?):(\d\d)$/.exec(r.hora || ''), hoy = !f || (+f[1] === h.y && +f[2] === h.m+1 && +f[3] === h.d);
   let ts = hoy && !hh ? ahora() : deBogota(f ? +f[1] : h.y, f ? f[2]-1 : h.m, f ? +f[3] : h.d, hh ? +hh[1] : 12, hh ? +hh[2] : 0); if (ts > ahora()) ts = ahora();
   const tipo = tras ? 'traslado' : r.tipo === 'ingreso' ? 'ingreso' : 'gasto', clave = tipo === 'gasto' && r.es_comercio ? claveComercio(r.quien) : '', visto = clave && D.movs.find(x => x.clave === clave && x.categoria);
@@ -976,6 +1021,7 @@ document.addEventListener('click', async e => {
   else if ('mudar' in d) mudar();
   else if ('voz' in d) grabar();
   else if ('vozlista' in d) { if (mic.a && !mic.a.hablo) avisar('Aún no te escucho'); else entender(); }
+  else if ('vozotra' in d) entender('', mic.nota);
   else if ('vozescribir' in d) escribirla();
   else if (d.vozb) { dichos[+d.i].m.banco = d.vozb; verDichos(); }
   else if (d.vozd) { dichos[+d.i].destino = d.vozd; verDichos(); }
