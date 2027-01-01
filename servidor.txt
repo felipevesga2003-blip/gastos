@@ -1,4 +1,4 @@
-/* Servidor de la app de gastos. Pega todo este archivo en Código.gs de Apps Script. */
+/* Servidor de la app de gastos, VERSIÓN 4. Pega todo este archivo en Código.gs de Apps Script. */
 /* ---------- Lógica compartida: la usan el servidor y la app ---------- */
 const BANCOS = {
   Nequi:       { color:'#da0081', tinta:'#fff', tipo:'debito' },
@@ -326,8 +326,9 @@ function resumir(){
     const filas = [['campo','valor'], ['actualizado', hoy], ['mes', dia(mes).slice(0,7)], ['gasto_por_dia', gas], ['ingreso_por_dia', ent], ['categorias', cat], ['limites', mapa('Límites','cat','monto')], ['saldos', saldos], ['rappicard_compras', tc], ['rappicard_abonos', ab], ['ultimos', ult]].map(f => [f[0], texto(typeof f[1] === 'object' ? JSON.stringify(f[1]) : f[1])]);
     const id = props().getProperty('RESUMEN'); let l; try { l = id && SpreadsheetApp.openById(id); } catch (e) { l = null; }
     if (!l) { l = SpreadsheetApp.create('Gastos, resumen'); props().setProperty('RESUMEN', l.getId()); }
-    l.getSheets()[0].getRange(1, 1, filas.length, 2).setValues(filas);
-  } catch (e) { console.log('Resumen: ' + e.message); }
+    l.getSheets()[0].getRange(1, 1, filas.length, 2).setValues(filas); SpreadsheetApp.flush();
+    console.log('LISTO. Hoja de resumen: ' + (l.getUrl ? l.getUrl() : ''));
+  } catch (e) { console.log('NO SE PUDO crear el resumen: ' + e.message + ' ' + (e.stack || '')); }
 }
 /* Clasifica comercios que quedaron sin categoría */
 function clasificar(){
@@ -424,4 +425,4 @@ function doGet(){
   return ContentService.createTextOutput('El servidor funciona. Abre en tu Google Drive la hoja "' + NOMBRE_HOJA + '", pestaña Configuración: ahí están la dirección y la clave para conectar la app.');
 }
 /* Opcional: ejecútala desde el editor para dar los permisos y crear la hoja */
-function instalar(){ console.log('Hoja creada: ' + libro().getUrl()); }
+function instalar(){ console.log('Servidor versión ' + VERSION + '. Hoja: ' + libro().getUrl()); resumir(); }
