@@ -73,10 +73,15 @@ details.card{padding:6px 18px}details summary{min-height:50px;display:flex;align
 button.card,.meta{text-align:left}.card>.ic{color:var(--mute);width:20px;height:20px;flex:none}.meta{display:block;width:100%}.card.fila{display:flex}input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:32px;min-height:0;padding:0;border-radius:99px;background:var(--hatch);position:relative;transition:background .25s}input[type=checkbox]::after{content:'';position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0005;transition:transform .35s var(--res)}input[type=checkbox]:checked{background:#2f7bff}input[type=checkbox]:checked::after{transform:translateX(20px)}
 .lamina{width:min(62%,230px);aspect-ratio:9/16;margin:0 auto;border-radius:22px;overflow:hidden;box-shadow:0 18px 40px -16px #000c}.lamina img,.lamina .hueso{display:block;width:100%;height:100%;animation:velo .4s both}
 /* entrada: la curva se dibuja mientras llegan los datos */
-#intro{position:absolute;inset:0;z-index:30;display:grid;place-content:center;justify-items:center;gap:26px;background:#0b0909;color:#fbf6f3;text-align:center;transition:opacity .45s ease,visibility 0s .45s}#intro::before{content:'';position:absolute;inset:0;background:radial-gradient(60% 42% at 50% 44%,#1f58e859,transparent)}#intro>*{position:relative}
-#intro .mar{width:104px;height:104px;border-radius:24px;background:linear-gradient(#3b9dff,#0a50f0);box-shadow:0 24px 60px -18px #1f6bffb3;animation:marca .7s var(--sua) both}#intro path{fill:none;stroke:#fff;stroke-width:112;stroke-linecap:round;stroke-dasharray:100;animation:traza2 1.9s .15s cubic-bezier(.6,0,.2,1) infinite both}
-#intro b{font-size:27px;font-weight:600;letter-spacing:-.03em;display:block;animation:sube .6s .25s var(--sua) both}#intro span{display:block;color:#b9ada7;margin-top:5px;animation:sube .6s .4s var(--sua) both}#intro.fin{opacity:0;visibility:hidden}#intro.fin .mar{transform:scale(1.16);transition:transform .5s ease-in}
-@keyframes marca{from{opacity:0;transform:scale(.8)}}@keyframes traza2{0%{stroke-dashoffset:100}45%,72%{stroke-dashoffset:0}100%{stroke-dashoffset:-100}}
+#intro{position:absolute;inset:0;z-index:30;display:grid;place-content:center;justify-items:center;gap:26px;background:#0b0909;color:#fbf6f3;text-align:center;transition:opacity .5s .06s ease}#intro::before{content:'';position:absolute;inset:0;background:radial-gradient(60% 42% at 50% 44%,#1f58e859,transparent);animation:velo .9s both}#intro>*{position:relative}
+#intro .mar{width:108px;height:108px;border-radius:25px;background:linear-gradient(#3b9dff,#0a50f0);box-shadow:0 24px 60px -18px #1f6bffb3;animation:marca .8s var(--sua) both;transition:scale .55s cubic-bezier(.3,0,.2,1);overflow:hidden}#intro path{fill:none;stroke:#fff;stroke-width:112;stroke-linecap:round;stroke-linejoin:round}
+#intro p{transition:opacity .28s,translate .4s ease-in}#intro b{font-size:27px;font-weight:600;letter-spacing:-.03em;display:block;animation:sube .7s .25s var(--sua) both}#intro span{display:block;color:#b9ada7;margin-top:5px;animation:sube .7s .38s var(--sua) both}#intro.fin{opacity:0;pointer-events:none}#intro.fin .mar{scale:1.09}#intro.fin p{opacity:0;translate:0 8px}
+/* mientras se ve la entrada no se pinta lo de atrás, para que vaya fluida */
+body.entrando>:is(main,nav,#luz,#fijo,#carga){visibility:hidden}
+@keyframes marca{from{opacity:0;transform:scale(.72)}}
+/* ordenar las tarjetas */
+.mazo.ordena{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px 16px 16px;margin-bottom:0;overflow:visible;perspective:none;scroll-snap-type:none}.mazo.ordena .cta{width:auto;transform:none;opacity:1;border-radius:20px;padding:13px 15px;touch-action:none;animation:tiembla .26s ease-in-out infinite alternate;cursor:grab}.mazo.ordena .cta:nth-child(even){animation-delay:-.13s;animation-direction:alternate-reverse}.mazo.ordena .logo{scale:.78;transform-origin:left top;transform:none;max-width:130px}.mazo.ordena .letras{font-size:17px}.mazo.ordena small{display:none}.mazo.ordena .cta b{font-size:17px}
+.mazo.ordena .cta.alza{z-index:3;animation:none;cursor:grabbing;box-shadow:0 30px 50px -14px #000c}@keyframes tiembla{from{rotate:-.55deg}to{rotate:.55deg}}.ordenpie{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 20px 4px;animation:sube .4s .1s var(--sua) both}
 /* barra inferior */
 nav{position:absolute;left:50%;translate:-50% 0;bottom:calc(12px + env(safe-area-inset-bottom));width:min(384px,calc(100% - 36px));border-radius:99px;padding:7px;display:flex;justify-content:space-between;z-index:5;background:light-dark(#ffffffa6,#2a242299);-webkit-backdrop-filter:blur(22px) saturate(1.9) brightness(1.08);backdrop-filter:blur(22px) saturate(1.9) brightness(1.08);box-shadow:0 18px 40px -14px #0000008c,inset 0 -10px 18px -12px var(--filo2)}
 nav button{position:relative;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;color:var(--mute)}nav button .ic{transition:transform .5s var(--res)}nav button[aria-current=page]{color:var(--ink)}nav button[aria-current=page] .ic{transform:scale(1.14)}
@@ -106,8 +111,8 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font:14px/1.5 Onest,sys
 @media (prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style></head><body>
 <div id="luz" aria-hidden="true"><i></i><i></i><i></i></div>
-<div id="intro" role="status" hidden><svg class="mar" viewBox="0 0 1024 1024" aria-hidden="true"><path pathLength="100" d="M236 690C500 690 524 334 788 334"/></svg><p><b></b><span>Poniendo tus cuentas al día</span></p></div>
-<script>try{if(!window.SERVIDOR||(localStorage.getItem('clave')&&localStorage.getItem('url'))){const h=new Date(Date.now()-18e6).getUTCHours(),i=document.getElementById('intro');i.querySelector('b').textContent=(h>=5&&h<12?'Buenos días':h>=12&&h<19?'Buenas tardes':'Buenas noches')+', Felipe';i.hidden=false}}catch{}</script>
+<div id="intro" role="status" hidden><svg class="mar" viewBox="0 0 1024 1024" aria-hidden="true"><path d="M236 690h.1"/></svg><p><b></b><span>Poniendo tus cuentas al día</span></p></div>
+<script>try{if(!window.SERVIDOR||(localStorage.getItem('clave')&&localStorage.getItem('url'))){const h=new Date(Date.now()-18e6).getUTCHours(),i=document.getElementById('intro');i.querySelector('b').textContent=(h>=5&&h<12?'Buenos días':h>=12&&h<19?'Buenas tardes':'Buenas noches')+', Felipe';i.hidden=false;document.body.classList.add('entrando')}}catch{}</script>
 <main id="vista"></main>
 <div id="fijo" aria-hidden="true"></div>
 <i id="carga" aria-hidden="true"></i>
@@ -464,6 +469,8 @@ const planes = k => (D.planes || []).map(x => { try { return { ...JSON.parse(x.c
 const planOp = ({ id, ...o }) => ['PUT','/mov',{ mov:{ id:id || 'cfg-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), ts:Date.UTC(2099,0,1), banco:'Nequi', tipo:'traslado', signo:1, monto:0, comercio:'Ajuste de la app, no borrar', clave:'', categoria:null, origen:'app', estado:'dup', nota:'', crudo:JSON.stringify(o), par:null, ia:0 } }];
 const planFuera = id => ['DELETE','/mov/'+encodeURIComponent(id)];
 const cupo = () => planes('cupo')[0];
+/* orden de las tarjetas que eligió el usuario; las cuentas nuevas van al final */
+const enOrden = () => { const o = planes('orden')[0]?.l || [], n = b => { const i = o.indexOf(b); return i < 0 ? 99 : i; }; return Object.keys(BANCOS).sort((a,b) => n(a)-n(b)); };
 const hoy0 = () => { const h = enBogota(ahora()); return deBogota(h.y,h.m,h.d); };
 const masMeses = (ts, n, dia) => { const f = enBogota(ts), u = new Date(Date.UTC(f.y,f.m+n+1,0)).getUTCDate(); return deBogota(f.y,f.m+n,Math.min(dia || f.d,u),12); };
 const finMes = () => { const h = enBogota(ahora()); return deBogota(h.y,h.m+1,1)-1; };
@@ -609,7 +616,7 @@ const V = {
     const antes = suma(delMes(1).filter(x => x.ts < lim),'gasto'), dif = antes ? Math.round((gas-antes)/antes*100) : null;
     const deb = Object.keys(BANCOS).filter(b => BANCOS[b].tipo === 'debito'), total = deb.reduce((s,b) => s+(D.cuentas[b]||0),0), p = pendientes(), uno = p[0], cr = credito('RappiCard');
     const pc = Object.fromEntries(porCat(l)), lims = Object.entries(D.presupuestos).sort((a,b) => (pc[b[0]]||0)/b[1]-(pc[a[0]]||0)/a[1]);
-    const bancos = Object.keys(BANCOS), plan = planInicio();
+    const bancos = enOrden(), plan = planInicio();
     return `<header class="cima"><div class="fila entre"><h1>${saludo()}, Felipe</h1><button class="redondo" data-ojo aria-label="${oculto?'Mostrar':'Ocultar'} valores">${ic(oculto?'noojo':'ojo')}</button></div>
       <p class="mute" style="margin-top:18px">Gastaste en ${MESES[h.m]}</p><p class="gran n" data-cuenta="${gas}">${$$(gas)}</p>
       ${dif === null ? '' : `<span class="chip">${dif ? ic(dif > 0 ? 'sube' : 'baja') : ''}${dif === 0 ? 'Igual que' : Math.abs(dif)+'% '+(dif>0?'más que':'menos que')} a esta fecha en ${MESES[tope.m]}</span>`}
@@ -631,7 +638,7 @@ const V = {
     l = unir(l); let dia = ''; const cuerpo = []; for (const x of l.slice(0,300)) { const d = nombreDia(x.ts); if (d !== dia) { if (dia) cuerpo.push('</div>'); cuerpo.push(`<p class="dia">${d[0].toUpperCase()+d.slice(1)}</p><div class="card" style="padding-block:4px">`); dia = d; } cuerpo.push(filaMov(x,0,cuerpo.length)); } if (dia) cuerpo.push('</div>');
     return `<h1 class="titulo">Movimientos</h1>${espera()}<div class="pad"><input id="buscar" type="search" placeholder="Buscar comercio, banco o nota" aria-label="Buscar" value="${esc(S.q)}"></div>
     <div class="riel" style="margin-top:12px">${[0,1,2,3,4,5].map(k => opcion(k, MESES[mesRef(k).m][0].toUpperCase()+MESES[mesRef(k).m].slice(1), S.mes === k && S.filtro !== 'pend', 'data-mes')).join('')}</div>
-    <div class="riel" style="margin-top:8px">${[['todos','Todos'],['pend',`Por revisar (${pendientes().length})`],['gasto','Gastos'],['ingreso','Ingresos'],['traslado','Traslados'],...Object.keys(BANCOS).map(b => [b,b])].map(([v,t]) => opcion(v,t,S.filtro === v,'data-fil')).join('')}</div>
+    <div class="riel" style="margin-top:8px">${[['todos','Todos'],['pend',`Por revisar (${pendientes().length})`],['gasto','Gastos'],['ingreso','Ingresos'],['traslado','Traslados'],...enOrden().map(b => [b,b])].map(([v,t]) => opcion(v,t,S.filtro === v,'data-fil')).join('')}</div>
     <div class="pad">${S.cat ? `<button class="op" data-quitacat style="margin-top:12px;gap:8px">${esc(S.cat)} ${ic('x')}</button>` : ''}${l.length ? `<p class="s mute" style="margin-top:14px">${l.length === 1 ? '1 movimiento' : l.length + ' movimientos'}. Gastos <span class="n">${$$(suma(l.filter(x=>x.estado!=='dup'),'gasto'))}</span></p>` + cuerpo.join('') : '<p class="mute" style="padding:40px 0;text-align:center">No hay movimientos con estos filtros.</p>'}</div>`;
   },
   analisis(){
@@ -683,7 +690,7 @@ function pintar(entra){
   if (nuevos.size) setTimeout(() => { nuevos = new Set(); }, 2500);
 }
 /* repinta solo si no interrumpe lo que se está escribiendo */
-const repintar = () => { if (hoja.open || S.tab === 'ajustes' || document.activeElement?.matches('input,textarea,select')) sucia = true; else pintar(); };
+const repintar = () => { if (orden.on || hoja.open || S.tab === 'ajustes' || document.activeElement?.matches('input,textarea,select')) sucia = true; else pintar(); };
 /* cifras que ruedan, dígito por dígito */
 function rodar(e){
   const fin = +e.dataset.cuenta, ini = cuentaPrevia[S.tab] ?? 0; cuentaPrevia[S.tab] = fin; if (quieto) return;
@@ -700,6 +707,44 @@ function animarMazo(){
     pts.forEach((e,i) => e.classList.toggle('si', i === cerca)); const b = cs[cerca].dataset.cta; if (b !== enfoque) { enfoque = b; alumbrar(b); } };
   m.addEventListener('scroll', () => { if (!pend) { pend = true; requestAnimationFrame(medir); } }, { passive:true }); medir();
 }
+/* mantener pulsada una tarjeta: el mazo se abre en cuadrícula y se arrastran para ordenarlas */
+const orden = { on:false, lista:[], ult:'' };
+{ let card = null, reloj = 0, x0 = 0, y0 = 0, px = 0, py = 0, cx = 0, cy = 0, esc0 = 1, suelta = false, activo = false, pid = 0, callar = 0;
+  const M = () => $('#mazo'), caja = e => e.getBoundingClientRect();
+  const mover = (e, r, ms = 380) => { const q = caja(e); if (quieto || !q.width) return; const dx = r.left+r.width/2-q.left-q.width/2, dy = r.top+r.height/2-q.top-q.height/2; if (Math.abs(dx)+Math.abs(dy) < 1 && Math.abs(r.width-q.width) < 1) return; e.fl?.cancel(); e.fl = e.animate([{ transform:`translate(${dx}px,${dy}px) scale(${r.width/q.width})` },{ transform:'none' }], { duration:ms, easing:'cubic-bezier(.2,.85,.25,1)' }); };
+  /* el sitio de cada posición, sin contar las animaciones */
+  const sitio = i => { const m = caja(M()), w = (m.width-44)/2, h = w/1.6; return { x:m.left+16+(i%2)*(w+12)+w/2, y:m.top+14+Math.floor(i/2)*(h+12)+h/2, w, h }; };
+  const poner = () => { for (const e of M().children) e.style.order = orden.lista.indexOf(e.dataset.cta); };
+  const cuadro = () => {
+    if (!card?.isConnected) { card = null; activo = false; return; } const i = orden.lista.indexOf(card.dataset.cta), s = sitio(i), tx = suelta ? s.x : px, ty = suelta ? s.y : py, te = suelta ? 1 : 1.07;
+    cx += (tx-cx)*.3; cy += (ty-cy)*.3; esc0 += (te-esc0)*.2; card.style.transform = `translate(${cx-s.x}px,${cy-s.y}px) scale(${esc0})`;
+    if (suelta && Math.hypot(tx-cx,ty-cy) < .6 && Math.abs(esc0-1) < .004) { card.style.transform = ''; card.classList.remove('alza'); card = null; activo = false; return; }
+    if (!suelta) { let k = i, mejor = 1e9; orden.lista.forEach((_,n) => { const q = sitio(n), d = Math.hypot(q.x-px,(q.y-py)*1.3); if (d < mejor-(n === i ? 0 : 6)) { mejor = d; k = n; } });
+      if (k !== i) { const otros = [...M().children].filter(e => e !== card), r = otros.map(caja); orden.lista.splice(i,1); orden.lista.splice(k,0,card.dataset.cta); orden.ult = card.dataset.cta; otros.forEach(e => e.fl?.cancel()); poner(); otros.forEach((e,n) => mover(e, r[n])); } }
+    requestAnimationFrame(cuadro);
+  };
+  const alzar = e => { const q = caja(e); cx = q.left+q.width/2; cy = q.top+q.height/2; suelta = false; card = e; orden.ult = e.dataset.cta; e.classList.add('alza'); try { e.setPointerCapture(pid); } catch {} if (!activo) { activo = true; requestAnimationFrame(cuadro); } };
+  function abrirOrden(e){
+    const m = M(), cs = [...m.children], r = cs.map(caja), alto = m.offsetHeight, pie = m.nextElementSibling; orden.on = true; orden.lista = cs.map(c => c.dataset.cta); callar = Date.now()+600;
+    const q = caja(e); m.classList.add('ordena'); poner(); m.scrollLeft = 0; pie.hidden = true; pie.insertAdjacentHTML('afterend', '<div class="ordenpie"><span class="mute s">Arrástralas para ordenarlas</span><button class="op" data-ordenlisto aria-pressed="true">Listo</button></div>');
+    alzar(e); cx = q.left+q.width/2; cy = q.top+q.height/2; esc0 = q.width/sitio(0).w; cs.forEach((c,i) => { if (c !== e) mover(c, r[i], 520); });
+    const v = $('#vista'), sobra = caja(m).top+m.offsetHeight+76-(caja(v).bottom-100);
+    if (!quieto) m.animate([{ height:alto+'px' },{ height:m.offsetHeight+'px' }], { duration:420, easing:'cubic-bezier(.2,.85,.25,1)' });
+    if (sobra > 0) v.scrollBy({ top:sobra, behavior:quieto ? 'auto' : 'smooth' });
+  }
+  orden.cerrar = () => {
+    if (!orden.on) return; const m = M(), r = m ? Object.fromEntries([...m.children].map(e => [e.dataset.cta, caja(e)])) : {}, l = orden.lista, cambio = l.join() !== enOrden().join(); orden.on = false; card = null; activo = false; enfoque = orden.ult || l[0];
+    if (cambio) { const p = planes('orden')[0]; cambiar([planOp({ id:p?.id, k:'orden', l })], 'Orden guardado'); } htmlPrevio = ''; if (S.tab !== 'inicio') return; pintar();
+    const n = M(), i = l.indexOf(enfoque); if (!n) return; n.style.scrollSnapType = 'none'; n.scrollLeft = i*(n.children[0].offsetWidth+12); n.style.scrollSnapType = ''; for (const e of n.children) if (r[e.dataset.cta]) mover(e, r[e.dataset.cta], 460); };
+  const v = $('#vista');
+  v.addEventListener('pointerdown', e => { const c = e.target.closest?.('.mazo .cta'); if (!c || e.button) return; pid = e.pointerId; px = x0 = e.clientX; py = y0 = e.clientY; if (orden.on) { if (!card || suelta) { if (card) { card.style.transform = ''; card.classList.remove('alza'); } alzar(c); } return; } clearTimeout(reloj); reloj = setTimeout(() => { if (c.isConnected && !hoja.open) abrirOrden(c); }, 400); });
+  addEventListener('pointermove', e => { if (e.pointerId !== pid) return; px = e.clientX; py = e.clientY; if (!orden.on && Math.hypot(px-x0,py-y0) > 9) clearTimeout(reloj); });
+  const fin = e => { if (e.pointerId !== pid) return; clearTimeout(reloj); if (card && !suelta) { suelta = true; callar = Date.now()+350; } }; addEventListener('pointerup', fin); addEventListener('pointercancel', fin);
+  document.addEventListener('touchmove', e => { if (orden.on && card && !suelta && e.cancelable) e.preventDefault(); }, { passive:false });
+  v.addEventListener('contextmenu', e => { if (e.target.closest?.('.mazo')) e.preventDefault(); });
+  v.addEventListener('scroll', () => { if (!orden.on) clearTimeout(reloj); }, { passive:true, capture:true });
+  /* el toque que ordena no abre la cuenta */
+  document.addEventListener('click', e => { if (e.target.closest?.('.mazo .cta') && (orden.on || Date.now() < callar)) { e.stopPropagation(); e.preventDefault(); } }, true); }
 /* al deslizar: la cabecera se aleja y aparece la compacta */
 function alDeslizar(){
   const v = $('#vista'), y = Math.max(0, v.scrollTop), f = $('#fijo'), c = v.querySelector('.cima'), corteY = S.tab === 'inicio' ? 130 : 56;
@@ -760,7 +805,7 @@ function cerrar(){ if (!hoja.open || hoja.classList.contains('sale')) return; ho
 /* halar hacia abajo para actualizar */
 { const v = $('#vista'), c = $('#carga'); let y0 = null, dy = 0;
   v.addEventListener('touchstart', e => { y0 = v.scrollTop <= 0 && !$('#nav').hidden && !document.body.classList.contains('cargando') ? e.touches[0].clientY : null; dy = 0; }, { passive:true });
-  v.addEventListener('touchmove', e => { if (y0 === null) return; dy = e.touches[0].clientY-y0; if (dy < 8 || v.scrollTop > 0) { c.style.transform = ''; return; } c.style.transition = 'none'; c.style.transform = `translateY(${Math.min(20, dy*.75-120)}px) rotate(${dy*2}deg)`; }, { passive:true });
+  v.addEventListener('touchmove', e => { if (orden.on) { y0 = null; c.style.transform = ''; } if (y0 === null) return; dy = e.touches[0].clientY-y0; if (dy < 8 || v.scrollTop > 0) { c.style.transform = ''; return; } c.style.transition = 'none'; c.style.transform = `translateY(${Math.min(20, dy*.75-120)}px) rotate(${dy*2}deg)`; }, { passive:true });
   const fin = () => { if (y0 === null) return; y0 = null; c.style.transition = c.style.transform = ''; if (dy > 130) refrescar().then(() => avisar('Actualizado'), e => avisar(e.message)); }; v.addEventListener('touchend', fin); v.addEventListener('touchcancel', fin); }
 const aNum = s => Number(String(s).replace(/[^\d]/g,'')) || 0;
 const campoMonto = (v, id='fmonto') => `<input class="grande n" id="${id}" inputmode="numeric" autocomplete="off" aria-label="Valor en pesos" placeholder="$0" value="${v ? '$'+nf.format(v) : ''}" data-plata>`;
@@ -831,6 +876,7 @@ function borrar(id){ const x = D.movs.find(m => m.id === id), l = [x, x && parej
 document.addEventListener('click', async e => {
   if (e.target === hoja) return cerrar();
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset, ir = o => { Object.assign(S,o); cerrar(); pintar(true); };
+  if ('ordenlisto' in d) return orden.cerrar(); if (orden.on) orden.cerrar();
   if ('cerrar' in d) cerrar();
   else if ('nombre' in d) pedirNombre();
   else if ('saldos' in d) saldos();
@@ -936,11 +982,25 @@ const quieta = () => { document.body.scrollLeft = document.body.scrollTop = 0; i
 addEventListener('scroll', quieta); document.addEventListener('focusout', () => setTimeout(quieta, 60));
 /* ---------- Inicio ---------- */
 /* la entrada espera los datos: mínimo lo que tarda en dibujarse la curva, y máximo unos segundos si ya hay una copia */
-const naci = performance.now(); let introFuera = false;
-function finIntro(ya){ if (introFuera) return; const i = $('#intro'); if (i.hidden) { introFuera = true; return; } const falta = ya ? 0 : Math.max(0, 1500-(performance.now()-naci)); clearTimeout(finIntro.t); finIntro.t = setTimeout(() => { if (introFuera) return; introFuera = true; i.classList.add('fin'); setTimeout(() => i.remove(), 520); if (D.movs.length || D.version || DEMO) { if (!hoja.open && S.tab === 'inicio' && $('.gran')) { cuentaPrevia = {}; pintar(true); } } }, falta); }
+let introFuera = false, introListo = false;
+const curvaIntro = (() => {
+  const el = $('#intro'), pa = el.querySelector('path'), N = 36, suave = x => x < .5 ? 4*x*x*x : 1-(-2*x+2)**3/2, B = (a,b,c,d,t) => { const u = 1-t; return u*u*u*a+3*u*u*t*b+3*u*t*t*c+t*t*t*d; };
+  let amp = 0, t0 = 0, antes = 0, fase = 0, alFinal = null;
+  /* u: cuánto se ha dibujado. amp: cuánto ondula. Nunca se reinicia, así que no hay cortes */
+  const trazo = (u, a) => { let d = ''; for (let i=0;i<=N;i++) { const t = i/N*u, x = B(236,500,524,788,t), y = B(690,690,334,334,t)+Math.sin(t*6.6-fase)*a*Math.sin(Math.PI*t)**.8; d += (i ? 'L' : 'M')+x.toFixed(1)+' '+y.toFixed(1); } pa.setAttribute('d', d); };
+  const paso = ahora => { if (!el.isConnected) return; t0 ||= ahora; const dt = Math.min(50, ahora-(antes || ahora)); antes = ahora; const s = ahora-t0, u = Math.min(1, s/1000), meta = s > 820 && !alFinal ? 46 : 0; fase += dt*.0042; amp += (meta-amp)*(1-Math.exp(-dt/(alFinal ? 90 : 340))); trazo(Math.max(.0005, suave(u)), amp);
+    if (alFinal && u === 1 && amp < 1.2) { trazo(1,0); const f = alFinal; alFinal = null; return f(); } requestAnimationFrame(paso); };
+  return { empezar(){ if (quieto) return trazo(1,0); requestAnimationFrame(paso); }, acabar(f){ if (quieto) return f(); alFinal = f; } };
+})();
+function finIntro(ya){
+  if (introFuera || introListo) return; const i = $('#intro'); if (i.hidden) { introFuera = true; i.remove(); return; } introListo = true;
+  const irse = () => { introFuera = true; document.body.classList.remove('entrando'); i.classList.add('fin'); setTimeout(() => i.remove(), 620); if ((D.movs.length || D.version || DEMO) && !hoja.open && S.tab === 'inicio' && $('.gran')) { cuentaPrevia = {}; pintar(true); } };
+  ya ? irse() : curvaIntro.acabar(irse);
+}
 $('#intro').addEventListener('click', () => { if (D.version || DEMO) finIntro(true); });
 if (DEMO) { const ini = s => { if (s?.D) { D = s.D; S = s.S; } else D = ejemplo(); pintar(true); finIntro(); }; const hot = window.claude?.hot; hot?.snapshot?.(() => ({ D, S })); hot?.ready ? hot.ready(ini) : ini(hot?.data); }
 else if (mem.get('clave') && mem.get('url')) { try { const c = JSON.parse(mem.get('datos')); if (c?.movs) D = c; } catch {} ajustarBancos(); if (D.version) { pintar(true); setTimeout(finIntro, 5000); } else { esqueleto(); setTimeout(finIntro, 15000); } refrescar().finally(() => finIntro()).catch(e => { if (!mem.get('clave')) return; if (D.version) avisar(e.message); else entrar(e.message); }); }
 else entrar();
+if (!$('#intro')?.hidden) curvaIntro.empezar();
 }
 </script></body></html>
