@@ -1,12 +1,21 @@
-/* Servidor de la app de gastos, VERSIÓN 4. Pega todo este archivo en Código.gs de Apps Script. */
+/* Servidor de la app de gastos, VERSIÓN 5. Pega todo este archivo en Código.gs de Apps Script. */
 /* ---------- Lógica compartida: la usan el servidor y la app ---------- */
 const BANCOS = {
   Nequi:       { color:'#da0081', tinta:'#fff', tipo:'debito' },
   Bancolombia: { color:'#fdda24', tinta:'#1c1a12', tipo:'debito' },
   Nu:          { color:'#820ad1', tinta:'#fff', tipo:'debito' },
   Global66:    { color:'#1f51d6', tinta:'#fff', tipo:'debito' },
+  RappiCuenta: { color:'#f0591f', tinta:'#fff', tipo:'debito' },
   RappiCard:   { color:'#2b2a2a', tinta:'#fff', tipo:'credito', corte:20, pago:4 }
 };
+/* RappiCard y RappiCuenta avisan desde la misma app: se decide por el texto. Si no lo dice, queda la que envió el atajo */
+function cualRappi(banco, texto){
+  if (!/^Rappi/.test(banco)) return banco;
+  const t = sinTildes(texto).toLowerCase();
+  if (/rappi ?card|tarjeta de credito|\bt\.? ?cred|a credito|\bcupo\b|\bcuotas?\b/.test(t)) return 'RappiCard';
+  if (/rappi ?cuenta|debito|\bt\.? ?deb|cuenta de ahorros|bolsillo|bre-?b|\btu cuenta\b|te (enviaron|envio|transfirieron|transfirio|consignaron|consigno|pagaron)|recibiste|enviaste|transferiste|retiraste|retiro|recarga/.test(t)) return 'RappiCuenta';
+  return banco;
+}
 const CAT_GASTO = ['Restaurantes','Mercado','Transporte','Compras en línea','Suscripciones','Servicios','Salud','Entretenimiento','Educación','Hogar','Ropa','Viajes','Trabajo','Personas','Otros'];
 const CAT_INGRESO = ['Clientes','Salario','Reembolso','Personas','Otros ingresos'];
 
@@ -26,7 +35,7 @@ function leerMonto(s){
 }
 
 const REGLAS = [
-  ['Restaurantes', /RAPPI(?!\s?(CARD|PAY))|DIDI FOOD|MCDONALD|BURGER|KFC|CREPES|DOMINO|PIZZA|FRISBY|EL CORRAL|SUBWAY|STARBUCKS|JUAN VALDEZ|TOSTAO|RESTAURANT|CAFE\b|PANADERIA|SUSHI|ASADERO|PARRILLA|COMIDAS/],
+  ['Restaurantes', /RAPPI(?!\s?(CARD|PAY|CUENTA))|DIDI FOOD|MCDONALD|BURGER|KFC|CREPES|DOMINO|PIZZA|FRISBY|EL CORRAL|SUBWAY|STARBUCKS|JUAN VALDEZ|TOSTAO|RESTAURANT|CAFE\b|PANADERIA|SUSHI|ASADERO|PARRILLA|COMIDAS/],
   ['Suscripciones', /SPOTIFY|NETFLIX|DISNEY|HBO|\bMAX\b|YOUTUBE|ICLOUD|APPLE COM|GOOGLE ONE|ANTHROPIC|CLAUDE|OPENAI|CHATGPT|ADOBE|FIGMA|CANVA|NOTION|PRIME VIDEO|CRUNCHYROLL|PLAYSTATION PLUS/],
   ['Compras en línea', /TEMU|AMAZON|AMZN|MERCADO ?LIBRE|SHEIN|ALIEXPRESS|ALIBABA|EBAY|LINIO/],
   ['Mercado', /\bD1\b|\bARA\b|\bEXITO\b|CARULLA|JUMBO|OLIMPICA|ISIMO|MAKRO|PRICESMART|SURTIMAX|SUPERMERCADO|MINIMERCADO|FRUVER|OXXO/],
@@ -142,7 +151,7 @@ function esMio(txt, yo){
 /* Une lo que sale de un banco mío y entra a otro. Devuelve los movimientos que cambian */
 function conciliar(movs, yo){
   if (!yo) return [];
-  const banca = t => /^(NEQUI|NU|NUBANK|NU BANK|BANCOLOMBIA|GLOBAL66|GLOBAL 66|RAPPICARD|RAPPIPAY|BRE B|BREB)( S A.*| COLOMBIA)?$/.test(claveComercio(t));
+  const banca = t => /^(NEQUI|NU|NUBANK|NU BANK|BANCOLOMBIA|GLOBAL66|GLOBAL 66|RAPPICARD|RAPPIPAY|RAPPICUENTA|RAPPI CUENTA|BRE B|BREB)( S A.*| COLOMBIA)?$/.test(claveComercio(t));
   const L = movs.filter(m => m.origen === 'auto' && m.estado === 'ok' && m.monto > 0 && (!m.clave || banca(m.clave))).map(m => ({ ...m })), por = new Map(L.map(m => [m.id, m])), antes = new Map(L.map(m => [m.id, `${m.tipo}|${m.par||''}`]));
   const quien = m => m.comercio || (/(?:enviaste|transferiste|enviado|transferencia|recibiste|pasaste).{0,40}? (?:a|de) (?![\d$])([^.,\d]{3,60}?)(?= en su| desde| a su|[.,]|$)/i.exec(String(m.crudo || '').replace(/^[^:]*: /,'')) || [])[1] || '';
   const mio = m => esMio(quien(m), yo), otro = m => !!m.comercio && !mio(m) && !banca(m.comercio);
@@ -164,7 +173,7 @@ function conciliar(movs, yo){
 
 /* ---------- Servidor en Google Apps Script. Los datos viven en una hoja de tu Drive ---------- */
 const MODELO = 'gemini-3.8-flash';
-const VERSION = 4;
+const VERSION = 5;
 const NOMBRE_HOJA = 'Gastos, base de datos';
 const TABLAS = {
   'Movimientos': ['fecha','banco','tipo','monto','comercio','categoria','estado','nota','signo','ts','origen','clave','crudo','par','ia','id'],
@@ -324,7 +333,7 @@ function resumir(){
     const desde = deBogota(h.y, h.m-2, 1), mes = deBogota(h.y, h.m, 1), gas = {}, ent = {}, cat = {}, tc = {}, ab = {}, sumar = (o, k, v) => { o[k] = (o[k] || 0) + v; };
     L.filter(m => m.ts >= desde).forEach(m => { const d = dia(m.ts); if (m.tipo === 'gasto') { sumar(gas, d, m.monto); if (m.ts >= mes) sumar(cat, m.categoria || 'Sin clasificar', m.monto); } if (m.tipo === 'ingreso') sumar(ent, d, m.monto); if (m.banco === 'RappiCard') sumar(m.signo > 0 ? ab : m.tipo === 'gasto' ? tc : {}, d, m.monto); });
     const saldos = {}; leer('Cuentas').forEach(c => { saldos[c.id] = c.saldo + L.reduce((t, m) => t + (m.banco === c.id && m.ts > c.ts ? m.monto*m.signo : 0), 0); });
-    const nombre = m => { const p = m.par && L.find(x => x.id === m.par); return m.tipo === 'traslado' ? p ? m.signo < 0 ? `De ${m.banco} a ${p.banco}` : `De ${p.banco} a ${m.banco}` : 'Traslado' : m.comercio || (m.signo > 0 ? 'Te enviaron plata' : 'Envío de plata'); };
+    const nombre = m => { const p = m.par && L.find(x => x.id === m.par); return m.tipo === 'traslado' ? p ? m.signo < 0 ? `De ${m.banco} a ${p.banco}` : `De ${p.banco} a ${m.banco}` : m.signo > 0 ? `Traslado a ${m.banco}` : `Traslado desde ${m.banco}` : m.comercio || (m.signo > 0 ? 'Te enviaron plata' : 'Envío de plata'); };
     const ult = L.slice().sort((a, b) => b.ts-a.ts).filter(m => !(m.tipo === 'traslado' && m.signo > 0 && m.par)).slice(0, 12).map(m => ({ t:m.ts, n:nombre(m).slice(0,40), b:m.banco, k:m.tipo, c:m.categoria || '', v:m.monto*m.signo }));
     const filas = [['campo','valor'], ['actualizado', hoy], ['mes', dia(mes).slice(0,7)], ['gasto_por_dia', gas], ['ingreso_por_dia', ent], ['categorias', cat], ['limites', mapa('Límites','cat','monto')], ['saldos', saldos], ['rappicard_compras', tc], ['rappicard_abonos', ab], ['ultimos', ult]].map(f => [f[0], texto(typeof f[1] === 'object' ? JSON.stringify(f[1]) : f[1])]);
     const id = props().getProperty('RESUMEN'); let l; try { l = id && SpreadsheetApp.openById(id); } catch (e) { l = null; }
@@ -379,10 +388,16 @@ function responder(metodo, ruta, b, clave){
     return { movs:todos.filter(m => m.ts >= desde).sort((x, y) => y.ts-x.ts), cuentas, presupuestos:mapa('Límites','cat','monto'), descartados:leer('Descartados', 40).reverse(), bandeja:leer('Bandeja').length, ia:!!keyGemini(), iaError:props().getProperty('IA_ERROR') || '', version:VERSION, yo:props().getProperty('YO') || '' };
   }
   if (que === 'POST /aviso') {
-    const banco = Object.keys(BANCOS).find(x => x.toLowerCase() === String(b.banco || '').trim().toLowerCase());
-    if (!banco) return { error:'Banco desconocido' };
+    const pedido = Object.keys(BANCOS).find(x => x.toLowerCase() === String(b.banco || '').trim().replace(/^rappi\s+/i,'Rappi').toLowerCase());
+    if (!pedido) return { error:'Banco desconocido' };
+    const banco = cualRappi(pedido, `${b.titulo || ''}. ${b.texto || ''}`);
     /* Solo se guarda y se responde: el atajo no puede esperar a Gemini */
-    conCandado(() => poner('Bandeja', { ts:Date.now(), banco, titulo:String(b.titulo || '').slice(0,200), texto:String(b.texto || '').slice(0,400), id:Utilities.getUuid() }));
+    conCandado(() => {
+      const x = { ts:Date.now(), banco, titulo:String(b.titulo || '').slice(0,200), texto:String(b.texto || '').slice(0,400), id:Utilities.getUuid() };
+      /* si hay un atajo para cada cuenta de Rappi, el mismo aviso llega dos veces */
+      if (/^Rappi/.test(banco)) { const k = 'rappi' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, x.titulo + '|' + x.texto)), c = CacheService.getScriptCache(), v = c.get(k); if (v && v !== pedido) return; c.put(k, pedido, 60); }
+      poner('Bandeja', x);
+    });
     return { ok:true, recibido:true };
   }
   if (que === 'POST /leer') return leerBandeja();
