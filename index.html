@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
-<title>App de gastos</title>
+<title>Finanzapp</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><link rel="manifest" href="manifest.json"><link rel="icon" href="icono.png"><link rel="apple-touch-icon" href="icono.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Gastos"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script>window.SERVIDOR=true</script>
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><link rel="manifest" href="manifest.json"><link rel="icon" href="finanzapp-180.png"><link rel="apple-touch-icon" sizes="180x180" href="finanzapp-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Finanzapp"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script>window.SERVIDOR=true</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
 <style>
 /* Idea: todo flota sobre un campo de luz que toma el color de la cuenta que estás mirando */
-@property --luz{syntax:'<color>';inherits:true;initial-value:#ff5a1f}
-@property --luz2{syntax:'<color>';inherits:true;initial-value:#a51f18}
+@property --luz{syntax:'<color>';inherits:true;initial-value:#1f58e8}
+@property --luz2{syntax:'<color>';inherits:true;initial-value:#10307f}
 :root{color-scheme:light dark;--bg:light-dark(#efe9e6,#0b0909);--ink:light-dark(#1a1412,#fbf6f3);--mute:light-dark(#5f544f,#b9ada7);--card:light-dark(#ffffffa8,#ffffff12);--card2:light-dark(#1a14120d,#ffffff14);--line:light-dark(#1a141217,#ffffff14);--fire:var(--ink);--enf1:light-dark(#3d322f,#ffffff);--enf2:light-dark(#15100f,#e2dcda);--sobre:light-dark(#fff,#1a1412);--ok:light-dark(#0f6e42,#6fe3a8);--hatch:light-dark(#1a141222,#ffffff26);--filo:light-dark(#ffffffe6,#ffffff40);--filo2:light-dark(#ffffff55,#ffffff0d);--sombra:light-dark(#6b3a2426,#00000073);
 --res:linear(0,.014 1.5%,.12 5%,.42 11.5%,.74 19%,.93 27%,1.02 36%,1.043 44%,1.03 55%,1.005 72%,1);--sua:cubic-bezier(.2,.85,.25,1)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -510,7 +510,7 @@ const V = {
     <details class="card" style="margin-top:14px"><summary>Importar la nota</summary><p class="s mute">Pega todo el contenido de “Prueba gastos”. Si un movimiento ya existe, no se repite.</p><form id="fnota" style="display:grid;gap:12px"><textarea id="nota" aria-label="Contenido de la nota" placeholder="Nequi | APP | 31/12/26, 1:08 p.m. | …"></textarea><button class="boton sec">Importar</button></form></details>
     <details class="card" style="margin-top:14px"><summary>Avisos descartados (${D.descartados.length})</summary><p class="s mute">Lo que llegó y no se sumó. Si alguno era un movimiento, regístralo.</p>${D.descartados.map(x => `<div class="mov"><span class="t"><small>${esc(x.motivo)} · ${esc(x.banco)}, ${corta(x.ts)}</small><span class="s">${esc(x.crudo)}</span></span><button class="link" data-resc="${esc(x.id)}">Registrar</button></div>`).join('') || '<p class="s mute">Ninguno.</p>'}</details>
     <details class="card" style="margin-top:14px" ${DEMO ? 'open' : ''}><summary>Probar un aviso</summary><p class="s mute">Pega el texto de una notificación y mira cómo lo registra la app.</p><form id="fprueba" style="display:grid;gap:12px"><label>Banco<select id="pbanco">${Object.keys(BANCOS).map(b => `<option>${b}</option>`).join('')}</select></label><label>Texto<textarea id="ptexto">Pagaste 24.500,00 en JUAN VALDEZ</textarea></label><button class="boton">Registrar</button></form></details>
-    <div style="height:14px"></div>${DEMO ? '' : `<button class="boton sec" data-salir>Cerrar sesión</button>`}</div>`;
+    <div style="height:14px"></div>${DEMO ? '' : `<button class="boton sec" data-mudar style="margin-bottom:10px">Cambiar al ícono nuevo</button><button class="boton sec" data-salir>Cerrar sesión</button>`}</div>`;
   }
 };
 const prompt = b => `Después de añadir a la nota, agrega la acción "Obtener contenido de URL". Si el atajo ya tiene esa acción, reemplázala para que quede una sola. URL: ${DEMO ? 'https://script.google.com/macros/s/TU-APP/exec' : mem.get('url')} . Método: POST. Cuerpo de la solicitud: JSON, con estos cuatro campos de tipo texto: clave_app = ${DEMO ? 'TU-CLAVE' : mem.get('clave')} ; banco = ${b} ; titulo = el título de la notificación ; texto = el cuerpo de la notificación. No muestres el resultado y no cambies nada más.`;
@@ -663,8 +663,15 @@ async function blanquear(archivo){
 }
 document.addEventListener('change', async e => { const b = e.target.dataset?.logo, f = e.target.files?.[0]; if (!b || !f) return; try { mem.set('logo_'+b, await blanquear(f)); sucia = true; iconos(); avisar(`Listo el ícono de ${b}`); } catch (x) { avisar(x.message); e.target.value = ''; } });
 function limites(){ abrir('Límites por mes', `<form id="flim" style="display:grid;gap:12px">${CAT_GASTO.map((c,i) => `<label class="fila entre" style="display:flex;color:var(--ink);font-size:16px"><span class="fila"><span class="ico" style="--k:${color(c)};width:38px;height:38px;border-radius:13px">${ic(c)}</span>${c}</span><input id="lim${i}" data-lc="${c}" data-plata inputmode="numeric" placeholder="Sin límite" value="${D.presupuestos[c] ? '$'+nf.format(D.presupuestos[c]) : ''}" style="width:140px;flex:none;text-align:right"></label>`).join('')}<button class="boton">Guardar límites</button></form>`); }
-function entrar(msg){ $('#nav').hidden = true; $('#fijo').classList.remove('ve'); alumbrar('RappiCard'); htmlPrevio = ''; if (hoja.open) hoja.close(); $('#vista').innerHTML = `<header class="cima" style="padding-top:calc(110px + env(safe-area-inset-top));padding-bottom:20px"><h1 style="font-size:46px;letter-spacing:-.04em;line-height:1.02">Tus gastos,<br>sin anotarlos</h1></header><form id="fentrar" class="pad" style="display:grid;gap:14px;margin-top:26px"><label>Dirección de tu servidor<input id="url" type="url" inputmode="url" autocomplete="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(mem.get('url') || '')}" required></label><label>Tu clave<input id="clave" type="password" autocomplete="current-password" required></label><button class="boton">Entrar</button><p class="s mute" id="estado">${esc(msg||'')}</p></form>`;
-  if (!msg) $('#estado').textContent = 'Las dos están en tu Google Drive: hoja “Gastos, base de datos”, pestaña Configuración.'; }
+function entrar(msg){ $('#nav').hidden = true; $('#fijo').classList.remove('ve'); alumbrar('Global66'); htmlPrevio = ''; if (hoja.open) hoja.close(); $('#vista').innerHTML = `<header class="cima" style="padding-top:calc(64px + env(safe-area-inset-top));padding-bottom:20px"><p class="fila" style="gap:12px;font-size:22px;font-weight:600;letter-spacing:-.02em;margin-bottom:22px"><img src="finanzapp-180.png" alt="" width="52" height="52" style="border-radius:13px">Finanzapp</p><h1 style="font-size:46px;letter-spacing:-.04em;line-height:1.02">Tus gastos,<br>sin anotarlos</h1></header><form id="fentrar" class="pad" style="display:grid;gap:14px;margin-top:26px"><label>Dirección de tu servidor<input id="url" type="url" inputmode="url" autocomplete="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(mem.get('url') || '')}" required></label><label>Tu clave<input id="clave" type="password" autocomplete="current-password" required></label><button class="boton">Entrar</button><button type="button" class="boton sec" data-pegar>Pegar mi conexión</button><p class="s mute" id="estado">${esc(msg||'')}</p></form>`;
+  if (!msg) $('#estado').textContent = 'Las dos están en tu Google Drive: hoja “Gastos, base de datos”, pestaña Configuración. Si ya la usas en este iPhone, cópialas de Ajustes > Cambiar al ícono nuevo.'; }
+/* pasar la conexión de un ícono a otro: iOS no comparte los datos entre los dos */
+const empacar = () => 'finanzapp:' + btoa(unescape(encodeURIComponent(JSON.stringify({ u:mem.get('url'), c:mem.get('clave'), y:mem.get('yo') || '' }))));
+function desempacar(t){
+  const m = /finanzapp:([A-Za-z0-9+/=]+)/.exec(t || ''); if (!m) return false;
+  try { const o = JSON.parse(decodeURIComponent(escape(atob(m[1])))); if (!/^https:\/\/script\.google\.com\//.test(o.u) && !window.PRUEBA) return false; if (!o.c) return false; $('#url').value = o.u; $('#clave').value = o.c; if (o.y) mem.set('yo', o.y); $('#fentrar').requestSubmit(); return true; } catch { return false; }
+}
+function mudar(){ abrir('Cambiar al ícono nuevo', `<ol class="mute" style="margin:0;padding-left:20px;display:grid;gap:10px"><li>Toca <b>Copiar mi conexión</b>.</li><li>Abre la página en Safari, toca Compartir y luego Agregar a inicio.</li><li>Abre Finanzapp desde el ícono azul y toca <b>Pegar mi conexión</b>.</li><li>Cuando veas tus movimientos, borra el ícono anterior.</li></ol><button class="boton" data-copiaconexion>Copiar mi conexión</button><a class="boton sec" href="${esc(location.href.split(/[?#]/)[0].replace(/^https:/, navigator.standalone ? 'x-safari-https:' : 'https:'))}" target="_blank" rel="noopener" style="text-decoration:none">Abrir en Safari</a><p class="s mute">Lo que copias lleva tu clave: no lo mandes a nadie. Tus movimientos no se borran, están en tu hoja de Google.</p>`); }
 function borrar(id){ const x = D.movs.find(m => m.id === id), l = [x, x && pareja(x)].filter(Boolean); cerrar(); cambiar(l.map(m => ['DELETE','/mov/'+encodeURIComponent(m.id)]), l.length > 1 ? 'Traslado eliminado' : 'Movimiento eliminado', () => cambiar(l.map(m => ['PUT','/mov',{ mov:m }]), 'Listo, volvió')); }
 
 /* ---------- Eventos ---------- */
@@ -687,6 +694,9 @@ document.addEventListener('click', async e => {
   else if (d.nodup) cambiar([['PUT','/mov',{ mov:{ ...D.movs.find(m => m.id === d.nodup), estado:'ok' } }]], 'Quedaron los dos pagos');
   else if (d.borrar) borrar(d.borrar);
   else if (d.mov) { const x = D.movs.find(m => m.id === d.mov); if (x) x.tipo === 'traslado' ? verTraslado(x) : editar(x); }
+  else if ('mudar' in d) mudar();
+  else if ('copiaconexion' in d) copiar(empacar(), 'Copiada. Ahora abre Safari');
+  else if ('pegar' in d) { let t = ''; try { t = await navigator.clipboard.readText(); } catch {} if (!desempacar(t)) $('#estado').textContent = t ? 'Lo que copiaste no es tu conexión. Cópiala en Ajustes > Cambiar al ícono nuevo.' : 'No pude leer lo copiado. Mantén presionado el primer campo y toca Pegar.'; }
   else if (d.editar) { const x = D.movs.find(m => m.id === d.editar); if (x) editar(x); }
   else if (d.otro) completar(d.id, d.otro);
   else if (d.cta) abrirCuenta(d.cta, b);
@@ -709,6 +719,7 @@ document.addEventListener('click', async e => {
 hoja.addEventListener('close', () => { document.body.append($('#aviso')); if (sucia) pintar(); rescate = null; });
 document.addEventListener('input', e => {
   const t = e.target;
+  if (t.id === 'url' && desempacar(t.value)) return;
   if (t.dataset.plata !== undefined) { const v = aNum(t.value); t.value = t.value.replace(/\D/g,'') ? '$'+nf.format(v) : ''; if (t.id === 'fsaldo') { const b = $('#fcta').dataset.b; if (b in D.cuentas) { const x = v - D.cuentas[b]; $('#difcta').textContent = x ? `Hay ${x>0?'':'−'}$${nf.format(Math.abs(x))} de diferencia con lo registrado. Revisa si faltó algún movimiento.` : 'Coincide con lo registrado.'; } } }
   if (t.id === 'buscar') { S.q = t.value; const p = t.selectionStart; pintar(); const n = $('#buscar'); n.focus(); try { n.setSelectionRange(p,p); } catch {} }
 });
